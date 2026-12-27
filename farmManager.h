@@ -6,7 +6,7 @@
 #include "drivers/storage/storage.h"
 #include "drivers/devices/device.h"
 
-#define FARM_FW_VERSION "3dbrint Farm v2.4.0"
+#define FARM_FW_VERSION "3dbrint Farm v2.5.0"
 #define FARM_UDP_DISCOVERY_PORT 33345
 #define FARM_UDP_CMD_PORT 33346
 #define MAX_FARM_NODES 24
@@ -31,6 +31,8 @@ String farmGetMacString();
 FarmRole farmGetRole();
 int farmGetOnlineCount();
 int farmGetFarmerNumber();
+int farmGetCurrentMa();
+double farmGetTotalMah();
 bool farmIsIdentifying();
 
 bool farmTryEspNowProvision(TSettings* cfg, String& outSsid, String& outPass, IPAddress& outMasterIp);

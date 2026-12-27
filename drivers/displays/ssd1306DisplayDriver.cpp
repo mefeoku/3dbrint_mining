@@ -228,7 +228,7 @@ void ssd1306Display_Screen1(unsigned long mElapsed) {
   u8g2.print("Up: " + data.timeMining);
 
   u8g2.setCursor(68, 61);
-  u8g2.print("T: " + data.temp + "C");
+  u8g2.print("T:" + data.temp + "C " + String(farmGetCurrentMa()) + "mA");
 
   u8g2.sendBuffer();
   serialPrint_ssd1306(mElapsed);

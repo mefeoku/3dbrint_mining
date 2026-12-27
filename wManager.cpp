@@ -460,6 +460,7 @@ void wifiManagerProcess() {
     if (newStatus != oldStatus) {
         if (newStatus == WL_CONNECTED) {
             Serial.println("CONNECTED - Current ip: " + WiFi.localIP().toString());
+            otaTriggerBootOrConnectCheck();
         } else {
             Serial.print("[Error] - current status: ");
             Serial.println(newStatus);

@@ -170,10 +170,10 @@ def update_version_manifest():
     vfile = os.path.join(BASE_DIR, "version.json")
     today = datetime.date.today().isoformat()
     data = {
-        "version": "2.4.0",
-        "name": "3dbrint Farm v2.4.0",
+        "version": "2.5.0",
+        "name": "3dbrint Farm v2.5.0",
         "release_date": today,
-        "release_notes": "Acilis ekraninda arayuz linki ve surum, canli MB/% OTA ekranlari, eszamanli acilista farm split-brain duzeltmesi, dinamik Farmer #1-#99 ve sorunlu/durmus kartlarda mavi LED kapali.",
+        "release_notes": "Anlik mA/mAh/Watt tuketim gostergesi ve her acilis, yeniden baslatma veya internete baglanmada otomatik GitHub OTA guncellemesi.",
         "firmware": {
             "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
             "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",
@@ -202,7 +202,7 @@ def git_sync_and_push(commit_msg=None):
     print("[*] GITHUB REPO SENKRONIZASYONU")
     print("="*65)
 
-    msg = commit_msg or f"Update 3dbrint Farm v2.4.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
+    msg = commit_msg or f"Update 3dbrint Farm v2.5.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
     
     run_command("git config user.name \"mefeoku\"", cwd=BASE_DIR)
     run_command("git config user.email \"promefe46@gmail.com\"", cwd=BASE_DIR)

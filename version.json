@@ -1,8 +1,8 @@
 {
-  "version": "2.4.0",
-  "name": "3dbrint Farm v2.4.0",
+  "version": "2.5.0",
+  "name": "3dbrint Farm v2.5.0",
   "release_date": "2026-12-27",
-  "release_notes": "Acilis ekraninda arayuz linki ve surum, canli MB/% OTA ekranlari, eszamanli acilista farm split-brain duzeltmesi, dinamik Farmer #1-#99 ve sorunlu/durmus kartlarda mavi LED kapali.",
+  "release_notes": "Anlik mA/mAh/Watt tuketim gostergesi ve her acilis, yeniden baslatma veya internete baglanmada otomatik GitHub OTA guncellemesi.",
   "firmware": {
     "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
     "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",

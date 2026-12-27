@@ -106,6 +106,8 @@ struct FarmNode {
   uint32_t cfgVer = 1;
   String fwVer;
   int farmerNum = 0;
+  int curMa = 0;
+  double mah = 0.0;
   uint32_t bootNonce = 0;
   uint32_t lastSeenMs = 0;
 
@@ -149,6 +151,8 @@ static uint32_t g_myBootNonce = 0;
 static volatile int g_myFarmerNum = 0;
 static uint8_t g_nextFarmerNum = 1;
 static volatile int g_knownOnlineCount = 1;
+static double g_totalMah = 0.0;
+static uint32_t g_lastMahUpdateMs = 0;
 static uint32_t g_lastMasterBeaconMs = 0;
 static String g_pendingDemoteIp;
 static uint8_t g_pendingDemoteHits = 0;
@@ -287,6 +291,29 @@ static int countOnlineNodesLocked(uint32_t now) {
 
 int farmGetFarmerNumber() {
   return (int)g_myFarmerNum;
+}
+
+int farmGetCurrentMa() {
+  bool mining = (WiFi.status() == WL_CONNECTED) && !is_mining_paused_flag && (g_lastHashrateKHs > 0.1 || mMonitor.NerdStatus == NM_hashing);
+#if defined(CONFIG_IDF_TARGET_ESP32)
+  int ma = mining ? 168 : 55;
+#else
+  int ma = mining ? 84 : 32;
+#endif
+  if (getDisplayPowerState()) {
+#if defined(NO_DISPLAY)
+    ma += mining ? 2 : 0;
+#else
+    ma += 12;
+#endif
+  }
+  int rssi = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
+  if (rssi != 0 && rssi < -75) ma += 8;
+  return ma;
+}
+
+double farmGetTotalMah() {
+  return g_totalMah;
 }
 
 int farmGetOnlineCount() {
@@ -672,6 +699,8 @@ static void fillSelfNode(FarmNode& selfNode) {
   selfNode.cfgVer = Settings.farmConfigVer;
   selfNode.fwVer = OTA_CURRENT_VER;
   selfNode.farmerNum = (int)g_myFarmerNum;
+  selfNode.curMa = farmGetCurrentMa();
+  selfNode.mah = g_totalMah;
   selfNode.lastSeenMs = millis();
 }
 
@@ -765,6 +794,8 @@ static void handleMasterStatus() {
   uint64_t totalSh = 0;
   uint64_t totalVal = 0;
   double maxDiff = 0.0;
+  int totalMa = 0;
+  double totalMah = 0.0;
   int onlineCnt = 0;
   int totalCnt = 0;
 
@@ -794,12 +825,16 @@ static void handleMasterStatus() {
     obj["cfgVer"] = n.cfgVer;
     obj["fwVer"] = n.fwVer;
     obj["farmerNum"] = n.farmerNum;
+    obj["curMa"] = online ? n.curMa : 0;
+    obj["mah"] = n.mah;
 
     totalCnt++;
     if (online) {
       onlineCnt++;
       totalHr += n.hashrate;
+      totalMa += n.curMa;
     }
+    totalMah += n.mah;
     totalSh += n.shares;
     totalVal += n.valids;
     if (n.bestDiff > maxDiff) maxDiff = n.bestDiff;
@@ -825,6 +860,8 @@ static void handleMasterStatus() {
   sum["totalShares"] = totalSh;
   sum["totalValids"] = totalVal;
   sum["bestDiff"] = maxDiff;
+  sum["totalMa"] = totalMa;
+  sum["totalMah"] = totalMah;
 
   String out;
   serializeJson(doc, out);
@@ -915,6 +952,8 @@ static void handleMasterReport() {
     n.identifying = inDoc["identifying"] | false;
     n.cfgVer = inDoc["cfgVer"] | 1;
     n.fwVer = inDoc["fwVer"] | "";
+    n.curMa = inDoc["curMa"] | 0;
+    n.mah = inDoc["mah"] | 0.0;
     n.lastSeenMs = now;
     onlineCnt = countOnlineNodesLocked(now);
 
@@ -1247,6 +1286,8 @@ static void runFarmSyncTask(void* param) {
         doc["identifying"] = farmIsIdentifying();
         doc["cfgVer"] = Settings.farmConfigVer;
         doc["fwVer"] = OTA_CURRENT_VER;
+        doc["curMa"] = farmGetCurrentMa();
+        doc["mah"] = g_totalMah;
         doc["bootNonce"] = g_myBootNonce;
         doc["ackCmdId"] = g_lastExecCmdId;
 
@@ -1370,6 +1411,7 @@ void farmInitAfterWifi(IPAddress knownMasterIp) {
   if (g_farmTaskHandle == nullptr) {
     xTaskCreatePinnedToCore(runFarmSyncTask, "FarmSync", 6144, NULL, 2, &g_farmTaskHandle, 0);
   }
+  otaTriggerBootOrConnectCheck();
 }
 
 void farmLoop() {
@@ -1397,6 +1439,13 @@ void farmLoop() {
   }
 
   otaCheckPeriodic();
+
+  if (g_lastMahUpdateMs == 0) g_lastMahUpdateMs = now;
+  if (now - g_lastMahUpdateMs >= 2000UL) {
+    uint32_t dt = now - g_lastMahUpdateMs;
+    g_lastMahUpdateMs = now;
+    g_totalMah += ((double)farmGetCurrentMa() * ((double)dt / 3600000.0));
+  }
 
   // Asiri Isinma Korumasi (Otomatik Duraklatma / Soguyunca Devam Etme)
   static bool s_thermalPaused = false;

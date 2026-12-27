@@ -21,6 +21,9 @@ static bool g_updateAvailable = false;
 static unsigned long g_lastCheckTime = 0;
 static bool g_otaInProgress = false;
 static bool g_checkInProgress = false;
+static volatile bool g_autoCheckPending = true;
+static unsigned long g_autoCheckNotBefore = 0;
+static unsigned long g_otaAutoFailAt = 0;
 static size_t g_otaCurBytes = 0;
 static size_t g_otaTotalBytes = 0;
 static int g_otaPercent = 0;
@@ -445,22 +448,48 @@ void otaRegisterRoutes(WebServer* server) {
   });
 }
 
+void otaTriggerBootOrConnectCheck() {
+  uint8_t m[6] = {0};
+  WiFi.macAddress(m);
+  // 11+ kart ayni anda GitHub'a yuklenmesin diye MAC bazli 3-11 sn kademeli gecikme
+  unsigned long staggerMs = 3000UL + (unsigned long)(m[5] % 12) * 700UL;
+  g_autoCheckNotBefore = millis() + staggerMs;
+  g_autoCheckPending = true;
+}
+
 void otaCheckPeriodic() {
   if (WiFi.status() != WL_CONNECTED || g_otaInProgress || g_checkInProgress) return;
-  // Sadece MASTER arka planda otomatik GitHub sorgusu yapsin (11 kart ayni anda TLS acip agi bogmasin)
-  if (farmGetRole() != FARM_ROLE_MASTER) return;
   unsigned long now = millis();
-  if (now < 25000UL) return; // Acilis, farm secimi ve havuz baglantisi tamamlansin
-  unsigned long interval = (g_lastCheckedVer.length() > 0) ? 3600000UL : 300000UL; // 1 saat / basarisizsa 5 dk
-  if (g_lastCheckTime == 0 || (now - g_lastCheckTime) >= interval) {
+  if (now < 12000UL) return; // Acilis, farm secimi ve havuz baglantisi tamamlansin
+
+  bool shouldRun = false;
+  if (g_autoCheckPending && (long)(now - g_autoCheckNotBefore) >= 0) {
+    g_autoCheckPending = false;
+    shouldRun = true;
+  } else {
+    unsigned long interval = (g_lastCheckedVer.length() > 0) ? 3600000UL : 300000UL; // 1 saat / basarisizsa 5 dk
+    if (g_lastCheckTime == 0 || (now - g_lastCheckTime) >= interval) {
+      shouldRun = true;
+    }
+  }
+
+  if (shouldRun) {
     g_lastCheckTime = now;
     g_checkInProgress = true;
     xTaskCreate([](void* p) {
       String nv, bu, nt;
       bool hu = false;
-      otaCheckUpdate(nv, bu, nt, hu);
+      bool ok = otaCheckUpdate(nv, bu, nt, hu);
+      if (ok && hu && bu.length() > 0 && !g_otaInProgress) {
+        if (g_otaAutoFailAt == 0 || (millis() - g_otaAutoFailAt) >= 900000UL) {
+          Serial.printf("[AUTO-OTA] Yeni surum bulundu (v%s). Otomatik guncelleme baslatiliyor...\n", nv.c_str());
+          if (!otaPerformGithubUpdate(bu)) {
+            g_otaAutoFailAt = millis();
+          }
+        }
+      }
       g_checkInProgress = false;
       vTaskDelete(NULL);
-    }, "ota_chk_task", 6144, NULL, 1, NULL);
+    }, "ota_chk_task", 8192, NULL, 2, NULL);
   }
 }
