@@ -8,6 +8,7 @@
 
 #include "farmManager.h"
 #include "mining.h"
+#include "drivers/displays/display.h"
 #include "drivers/storage/storage.h"
 #include "drivers/devices/device.h"
 
@@ -20,6 +21,12 @@ static bool g_updateAvailable = false;
 static unsigned long g_lastCheckTime = 0;
 static bool g_otaInProgress = false;
 static bool g_checkInProgress = false;
+static size_t g_otaCurBytes = 0;
+static size_t g_otaTotalBytes = 0;
+static int g_otaPercent = 0;
+static String g_otaStage = "";
+static int g_otaLastDrawnPct = -1;
+static unsigned long g_otaLastDrawMs = 0;
 
 String otaGetLatestVer() { return g_lastCheckedVer; }
 String otaGetLatestNotes() { return g_latestNotes; }
@@ -166,7 +173,14 @@ bool otaPerformGithubUpdate(const String& binUrl) {
   }
 
   g_otaInProgress = true;
+  g_otaCurBytes = 0;
+  g_otaTotalBytes = 0;
+  g_otaPercent = 0;
+  g_otaStage = "GitHub Baglaniyor...";
+  g_otaLastDrawnPct = -1;
+  g_otaLastDrawMs = 0;
   is_mining_paused_flag = true;
+  showOtaProgressScreen(g_otaStage.c_str(), 0, 0, 0, g_lastCheckedVer.c_str());
   Serial.printf("[OTA] Guncelleme baslatiliyor: %s\n", binUrl.c_str());
 
   WiFiClientSecure client;
@@ -178,12 +192,43 @@ bool otaPerformGithubUpdate(const String& binUrl) {
 #endif
   httpUpdate.rebootOnUpdate(false); // Once mesaji basalim sonra kendimiz restart ederiz
 
+  httpUpdate.onStart([]() {
+    g_otaStage = "Indirme Basladi...";
+    g_otaLastDrawnPct = -1;
+    showOtaProgressScreen(g_otaStage.c_str(), 0, 0, 0, g_lastCheckedVer.c_str());
+  });
+  httpUpdate.onProgress([](int cur, int total) {
+    g_otaCurBytes = (cur > 0) ? (size_t)cur : 0;
+    g_otaTotalBytes = (total > 0) ? (size_t)total : 0;
+    int pct = (total > 0) ? (int)(((uint64_t)cur * 100ULL) / (uint64_t)total) : 0;
+    if (pct > 100) pct = 100;
+    g_otaPercent = pct;
+    g_otaStage = (pct >= 98) ? "Flash Dogrulaniyor..." : "Yukleniyor...";
+    unsigned long now = millis();
+    if (pct == 0 || pct == 100 || pct >= g_otaLastDrawnPct + 2 || (now - g_otaLastDrawMs) >= 250UL) {
+      g_otaLastDrawnPct = pct;
+      g_otaLastDrawMs = now;
+      showOtaProgressScreen(g_otaStage.c_str(), pct, g_otaCurBytes, g_otaTotalBytes, g_lastCheckedVer.c_str());
+    }
+  });
+  httpUpdate.onEnd([]() {
+    g_otaPercent = 100;
+    g_otaStage = "Flash Tamamlandi!";
+    showOtaProgressScreen(g_otaStage.c_str(), 100, g_otaTotalBytes, g_otaTotalBytes, g_lastCheckedVer.c_str());
+  });
+  httpUpdate.onError([](int err) {
+    g_otaStage = "Hata! Kod: " + String(err);
+    showOtaProgressScreen(g_otaStage.c_str(), g_otaPercent, g_otaCurBytes, g_otaTotalBytes, nullptr);
+  });
+
   t_httpUpdate_return ret = httpUpdate.update(client, binUrl);
 
   switch (ret) {
     case HTTP_UPDATE_FAILED:
       Serial.printf("[OTA] Guncelleme Basarisiz! Hata (%d): %s\n",
                     httpUpdate.getLastError(), httpUpdate.getLastErrorString().c_str());
+      showOtaProgressScreen("Guncelleme Basarisiz!", g_otaPercent, g_otaCurBytes, g_otaTotalBytes, nullptr);
+      delay(2500);
       g_otaInProgress = false;
       is_mining_paused_flag = false;
       return false;
@@ -196,7 +241,8 @@ bool otaPerformGithubUpdate(const String& binUrl) {
 
     case HTTP_UPDATE_OK:
       Serial.println("[OTA] Guncelleme Basarili! Yeniden baslatiliyor...");
-      delay(1000);
+      showOtaProgressScreen("Basarili! Yeniden...", 100, g_otaTotalBytes, g_otaTotalBytes, g_lastCheckedVer.c_str());
+      delay(1200);
       ESP.restart();
       return true;
   }
@@ -222,6 +268,10 @@ void otaRegisterRoutes(WebServer* server) {
     doc["hasUpdate"] = g_updateAvailable;
     doc["binUrl"] = g_latestBinUrl;
     doc["inProgress"] = g_otaInProgress;
+    doc["otaStage"] = g_otaStage;
+    doc["otaPercent"] = g_otaPercent;
+    doc["otaCurBytes"] = g_otaCurBytes;
+    doc["otaTotalBytes"] = g_otaTotalBytes;
 
     String out;
     serializeJson(doc, out);
@@ -332,21 +382,36 @@ void otaRegisterRoutes(WebServer* server) {
                     "setTimeout(function(){location.href='/';},4000);};"
                     "xhr.onerror=function(){document.getElementById('st').style.color='#f87171';"
                     "document.getElementById('st').textContent='Yükleme hatası!';document.getElementById('sb').disabled=false;};"
-                    "xhr.open('POST','/update',true);xhr.send(fd);};</script></body></html>");
+                    "xhr.open('POST','/update?size='+fi.files[0].size,true);xhr.send(fd);};</script></body></html>");
     server->send(200, F("text/html; charset=utf-8"), html);
   });
 
   // Manuel Tarayicidan .bin Dosyasi Yukleme (Web OTA POST)
   server->on("/update", HTTP_POST, [server]() {
     server->sendHeader("Connection", "close");
-    server->send(200, "text/plain", (Update.hasError()) ? "Guncelleme Basarisiz!" : "Guncelleme Basarili! Yeniden baslatiliyor...");
-    delay(1000);
+    bool failed = Update.hasError();
+    if (!failed) {
+      showOtaProgressScreen("Basarili! Yeniden...", 100, g_otaCurBytes, g_otaTotalBytes > 0 ? g_otaTotalBytes : g_otaCurBytes, nullptr);
+    } else {
+      showOtaProgressScreen("Guncelleme Basarisiz!", g_otaPercent, g_otaCurBytes, g_otaTotalBytes, nullptr);
+    }
+    server->send(200, "text/plain", failed ? "Guncelleme Basarisiz!" : "Guncelleme Basarili! Yeniden baslatiliyor...");
+    delay(1200);
+    g_otaInProgress = false;
     ESP.restart();
   }, [server]() {
     HTTPUpload& upload = server->upload();
     if (upload.status == UPLOAD_FILE_START) {
       Serial.printf("[WEB OTA] Dosya yukleniyor: %s\n", upload.filename.c_str());
+      g_otaInProgress = true;
       is_mining_paused_flag = true;
+      g_otaCurBytes = 0;
+      g_otaTotalBytes = server->hasArg("size") ? (size_t)server->arg("size").toInt() : 0;
+      g_otaPercent = 0;
+      g_otaStage = "Dosya Yukleniyor...";
+      g_otaLastDrawnPct = -1;
+      g_otaLastDrawMs = 0;
+      showOtaProgressScreen(g_otaStage.c_str(), 0, 0, g_otaTotalBytes, nullptr);
       if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
         Update.printError(Serial);
       }
@@ -354,11 +419,26 @@ void otaRegisterRoutes(WebServer* server) {
       if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
         Update.printError(Serial);
       }
+      g_otaCurBytes += upload.currentSize;
+      int pct = (g_otaTotalBytes > 0) ? (int)(((uint64_t)g_otaCurBytes * 100ULL) / (uint64_t)g_otaTotalBytes) : 0;
+      if (pct > 99) pct = 99;
+      g_otaPercent = pct;
+      unsigned long now = millis();
+      if (pct >= g_otaLastDrawnPct + 3 || (now - g_otaLastDrawMs) >= 300UL) {
+        g_otaLastDrawnPct = pct;
+        g_otaLastDrawMs = now;
+        showOtaProgressScreen("Web OTA Yukleniyor...", pct, g_otaCurBytes, g_otaTotalBytes, nullptr);
+      }
     } else if (upload.status == UPLOAD_FILE_END) {
       if (Update.end(true)) {
         Serial.printf("[WEB OTA] Basarili: %u bayt yuklendi.\n", upload.totalSize);
+        g_otaCurBytes = upload.totalSize;
+        if (g_otaTotalBytes == 0) g_otaTotalBytes = upload.totalSize;
+        g_otaPercent = 100;
+        showOtaProgressScreen("Flash Tamamlandi!", 100, g_otaCurBytes, g_otaTotalBytes, nullptr);
       } else {
         Update.printError(Serial);
+        showOtaProgressScreen("Flash Hatasi!", g_otaPercent, g_otaCurBytes, g_otaTotalBytes, nullptr);
       }
       is_mining_paused_flag = false;
     }
@@ -367,8 +447,10 @@ void otaRegisterRoutes(WebServer* server) {
 
 void otaCheckPeriodic() {
   if (WiFi.status() != WL_CONNECTED || g_otaInProgress || g_checkInProgress) return;
+  // Sadece MASTER arka planda otomatik GitHub sorgusu yapsin (11 kart ayni anda TLS acip agi bogmasin)
+  if (farmGetRole() != FARM_ROLE_MASTER) return;
   unsigned long now = millis();
-  if (now < 8000UL) return; // Ilk acilis ag kesfi tamamlansin
+  if (now < 25000UL) return; // Acilis, farm secimi ve havuz baglantisi tamamlansin
   unsigned long interval = (g_lastCheckedVer.length() > 0) ? 3600000UL : 300000UL; // 1 saat / basarisizsa 5 dk
   if (g_lastCheckTime == 0 || (now - g_lastCheckTime) >= interval) {
     g_lastCheckTime = now;

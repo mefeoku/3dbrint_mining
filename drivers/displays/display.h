@@ -13,6 +13,7 @@ void switchToPrevScreen();
 void resetToFirstScreen();
 void drawLoadingScreen();
 void showLoadingProgress(const char* statusText, int progressPercent);
+void showOtaProgressScreen(const char* stageText, int progressPercent, size_t curBytes, size_t totalBytes, const char* targetVer = nullptr);
 void drawSetupScreen();
 void drawStatusScreen(const char* title, const char* line1, const char* line2);
 void drawCurrentScreen(unsigned long mElapsed);

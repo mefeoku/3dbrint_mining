@@ -103,6 +103,14 @@ void showLoadingProgress(const char* statusText, int progressPercent)
 #endif
 }
 
+void showOtaProgressScreen(const char* stageText, int progressPercent, size_t curBytes, size_t totalBytes, const char* targetVer)
+{
+#ifdef OLED_SSD1306_128X64_DISPLAY
+  extern void ssd1306_showOtaProgress(const char* stageText, int progressPercent, size_t curBytes, size_t totalBytes, const char* targetVer);
+  ssd1306_showOtaProgress(stageText, progressPercent, curBytes, totalBytes, targetVer);
+#endif
+}
+
 // Draw the setup screen
 void drawSetupScreen()
 {

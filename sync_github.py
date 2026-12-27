@@ -170,10 +170,10 @@ def update_version_manifest():
     vfile = os.path.join(BASE_DIR, "version.json")
     today = datetime.date.today().isoformat()
     data = {
-        "version": "2.3.0",
-        "name": "3dbrint Farm v2.3.0",
+        "version": "2.4.0",
+        "name": "3dbrint Farm v2.4.0",
         "release_date": today,
-        "release_notes": "Yenilenen karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, canli guncelleme bildirimleri, surum notlari ve tek/toplu guncelleme ekranlari.",
+        "release_notes": "Acilis ekraninda arayuz linki ve surum gosterimi, canli MB/% OTA ekranlari, eszamanli acilista farm kesif/split-brain duzeltmesi ve dinamik Farmer numarasi (#1-#99).",
         "firmware": {
             "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
             "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",
@@ -202,7 +202,7 @@ def git_sync_and_push(commit_msg=None):
     print("[*] GITHUB REPO SENKRONIZASYONU")
     print("="*65)
 
-    msg = commit_msg or f"Update 3dbrint Farm v2.3.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
+    msg = commit_msg or f"Update 3dbrint Farm v2.4.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
     
     run_command("git config user.name \"mefeoku\"", cwd=BASE_DIR)
     run_command("git config user.email \"promefe46@gmail.com\"", cwd=BASE_DIR)
@@ -232,8 +232,9 @@ def main():
     3dbrint Farm - Tum Surumleri Derleme ve GitHub Senkronizasyonu
 ====================================================================
     """)
+    selected = [v for v in VARIANTS if ("--c3-only" not in sys.argv or v["chip"] == "esp32c3")]
     success_count = 0
-    for v in VARIANTS:
+    for v in selected:
         if compile_variant(v):
             success_count += 1
         else:
@@ -243,7 +244,7 @@ def main():
     update_build_config(1)
     update_version_manifest()
 
-    print(f"\n[*] Tamamlanan derleme: {success_count}/{len(VARIANTS)}")
+    print(f"\n[*] Tamamlanan derleme: {success_count}/{len(selected)}")
 
     if success_count > 0:
         git_sync_and_push()

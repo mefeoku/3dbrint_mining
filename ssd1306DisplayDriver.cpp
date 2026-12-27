@@ -9,6 +9,7 @@
 #include "wManager.h"
 #include "mining.h"
 #include "farmManager.h"
+#include "githubOta.h"
 #include "drivers/storage/storage.h"
 
 #ifdef U8X8_HAVE_HW_I2C
@@ -165,33 +166,35 @@ void ssd1306Display_Screen1(unsigned long mElapsed) {
     u8g2.setDrawColor(1);
     u8g2.setFontMode(1);
   } else {
-    String badge = "SOLO";
-    FarmRole role = farmGetRole();
-    int onlineCnt = farmGetOnlineCount();
-    if (role == FARM_ROLE_MASTER && onlineCnt > 1) {
-      badge = "F:" + String(onlineCnt);
-    } else if (role == FARM_ROLE_WORKER) {
-      badge = "FARM";
-    }
-    u8g2.drawRBox(0, 0, 34, 11, 2);
+    int fNum = farmGetFarmerNumber();
+    String fBadge = (fNum > 0) ? ("#" + String(fNum)) : String("#--");
+    u8g2.drawRBox(0, 0, 28, 11, 2);
     u8g2.setFontMode(0);
-    u8g2.setFont(u8g2_font_5x7_tr);
+    u8g2.setFont(u8g2_font_6x10_tr);
     u8g2.setDrawColor(0);
-    int bw = u8g2.getStrWidth(badge.c_str());
-    u8g2.drawStr((34 - bw) / 2, 8, badge.c_str());
+    int bw = u8g2.getStrWidth(fBadge.c_str());
+    u8g2.drawStr((28 - bw) / 2, 9, fBadge.c_str());
     u8g2.setDrawColor(1);
     u8g2.setFontMode(1);
 
-    // Başlık & Logo
-    u8g2.drawXBMP(38, 0, 16, 16, btc_logo_16x16);
+    // Başlık (Farmer rolü ve Farm sayısı sağda)
     u8g2.setFont(u8g2_font_6x10_tr);
-    u8g2.drawStr(56, 9, "BITCOIN");
+    u8g2.drawStr(32, 9, "3DBRINT");
 
-    // Stratum Ping (ms)
     u8g2.setFont(u8g2_font_4x6_tr);
-    String pingStr = (pool_ping_ms > 0) ? String(pool_ping_ms) + "ms" : "--ms";
-    int pw = u8g2.getStrWidth(pingStr.c_str());
-    u8g2.drawStr((126 - pw), 9, pingStr.c_str());
+    FarmRole role = farmGetRole();
+    int onlineCnt = farmGetOnlineCount();
+    String rightStr = "";
+    if (role == FARM_ROLE_MASTER && onlineCnt > 1) {
+      rightStr = "M:" + String(onlineCnt) + " ";
+    } else if (role == FARM_ROLE_MASTER) {
+      rightStr = "M ";
+    } else if (role == FARM_ROLE_WORKER && onlineCnt > 0) {
+      rightStr = "F:" + String(onlineCnt) + " ";
+    }
+    rightStr += (pool_ping_ms > 0) ? String(pool_ping_ms) + "ms" : "--ms";
+    int pw = u8g2.getStrWidth(rightStr.c_str());
+    u8g2.drawStr((127 - pw), 9, rightStr.c_str());
   }
 
   // Üst çizgi
@@ -246,7 +249,10 @@ void ssd1306Display_Screen2(unsigned long mElapsed) {
   u8g2.setFontMode(0);
   u8g2.setFont(u8g2_font_6x10_tr);
   u8g2.setDrawColor(0);
-  u8g2.drawStr(20, 9, "BTC AG DURUMU");
+  int fn2 = farmGetFarmerNumber();
+  String s2Title = (fn2 > 0) ? ("#" + String(fn2) + " BTC AG DURUMU") : String("BTC AG DURUMU");
+  int s2w = u8g2.getStrWidth(s2Title.c_str());
+  u8g2.drawStr((s2w < 124) ? (128 - s2w) / 2 : 2, 9, s2Title.c_str());
   u8g2.setDrawColor(1);
   u8g2.setFontMode(1);
 
@@ -306,33 +312,112 @@ void ssd1306Display_Screen3(unsigned long mElapsed) {
   u8g2.sendBuffer();
 }
 
-// Yükleme Ekranı (Dinamik Aşamalı Boot HUD)
+// Yükleme Ekranı (İlk Açılışta Arayüz Linki + Sürüm + İlerleme)
 void ssd1306_showLoadingProgress(const char* statusText, int progressPercent) {
   if (!oled_power_state) return;
   u8g2.clearBuffer();
 
-  // 1. Bitcoin Logo (Merkez üst)
-  u8g2.drawXBMP(56, 2, 16, 16, btc_logo_16x16);
-
-  // 2. Başlık
+  // 1. Üst Başlık Barı
+  u8g2.drawRBox(0, 0, 128, 12, 2);
+  u8g2.setFontMode(0);
   u8g2.setFont(u8g2_font_6x10_tr);
-  int bw = u8g2.getStrWidth("3DBRINT MINER");
-  u8g2.drawStr((128 - bw) / 2, 27, "3DBRINT MINER");
+  u8g2.setDrawColor(0);
+  const char* hdr = "3DBRINT MINER";
+  int bw = u8g2.getStrWidth(hdr);
+  u8g2.drawStr((128 - bw) / 2, 9, hdr);
+  u8g2.setDrawColor(1);
+  u8g2.setFontMode(1);
 
-  // 3. Durum Metni (Ne yaptığını yazan satır)
+  // 2. Web Arayüz Linki
   u8g2.setFont(u8g2_font_5x7_tr);
+  const char* url = "http://3dbrint.local";
+  int uw = u8g2.getStrWidth(url);
+  u8g2.drawStr((128 - uw) / 2, 23, url);
+
+  // 3. Yazılım Sürümü (Linkin altında)
+  String verLine = "Surum: v" + String(OTA_CURRENT_VER);
+  int vw = u8g2.getStrWidth(verLine.c_str());
+  u8g2.drawStr((128 - vw) / 2, 33, verLine.c_str());
+
+  u8g2.drawHLine(10, 36, 108);
+
+  // 4. Durum Metni (Ne yaptığını yazan satır)
   if (statusText && statusText[0]) {
     int sw = u8g2.getStrWidth(statusText);
-    u8g2.drawStr((sw < 124) ? (128 - sw) / 2 : 2, 41, statusText);
+    u8g2.drawStr((sw < 124) ? (128 - sw) / 2 : 2, 46, statusText);
   }
 
-  // 4. İlerleme Çubuğu (Progress Bar)
-  u8g2.drawRFrame(14, 48, 100, 9, 2);
+  // 5. İlerleme Çubuğu (Progress Bar)
+  u8g2.drawRFrame(10, 51, 108, 9, 2);
   if (progressPercent > 0) {
     if (progressPercent > 100) progressPercent = 100;
-    int fill = (progressPercent * 96) / 100;
-    u8g2.drawBox(16, 50, fill, 5);
+    int fill = (progressPercent * 104) / 100;
+    u8g2.drawBox(12, 53, fill, 5);
   }
+
+  u8g2.sendBuffer();
+}
+
+// OTA Güncelleme Yüklenme Ekranı (Canlı % ve MB Gösterimi)
+void ssd1306_showOtaProgress(const char* stageText, int progressPercent, size_t curBytes, size_t totalBytes, const char* targetVer) {
+  if (!oled_power_state) {
+    u8g2.setPowerSave(0);
+  }
+  if (progressPercent < 0) progressPercent = 0;
+  if (progressPercent > 100) progressPercent = 100;
+
+  u8g2.clearBuffer();
+
+  // Üst Bar
+  u8g2.drawRBox(0, 0, 128, 12, 2);
+  u8g2.setFontMode(0);
+  u8g2.setFont(u8g2_font_6x10_tr);
+  u8g2.setDrawColor(0);
+  const char* hdr = "GUNCELLEME (OTA)";
+  int hw = u8g2.getStrWidth(hdr);
+  u8g2.drawStr((128 - hw) / 2, 9, hdr);
+  u8g2.setDrawColor(1);
+  u8g2.setFontMode(1);
+
+  // Ne yapıyor satırı
+  u8g2.setFont(u8g2_font_5x7_tr);
+  const char* st = (stageText && stageText[0]) ? stageText : "Yukleniyor...";
+  int sw = u8g2.getStrWidth(st);
+  u8g2.drawStr((sw < 124) ? (128 - sw) / 2 : 2, 23, st);
+
+  // Yüzde ve MB bilgisi (orn: "%35  0.62/1.75MB")
+  char info[32];
+  if (totalBytes > 0) {
+    float curMb = (float)curBytes / 1048576.0f;
+    float totMb = (float)totalBytes / 1048576.0f;
+    snprintf(info, sizeof(info), "%%%d %.2f/%.2fMB", progressPercent, curMb, totMb);
+  } else if (curBytes > 0) {
+    float curMb = (float)curBytes / 1048576.0f;
+    snprintf(info, sizeof(info), "%%%d  %.2f MB", progressPercent, curMb);
+  } else {
+    snprintf(info, sizeof(info), "%%%d", progressPercent);
+  }
+  u8g2.setFont(u8g2_font_6x10_tr);
+  int iw = u8g2.getStrWidth(info);
+  u8g2.drawStr((iw < 124) ? (128 - iw) / 2 : 2, 36, info);
+
+  // Kalın Progress Bar
+  u8g2.drawRFrame(6, 41, 116, 11, 2);
+  if (progressPercent > 0) {
+    int fill = (progressPercent * 112) / 100;
+    u8g2.drawBox(8, 43, fill, 7);
+  }
+
+  // Alt Satır: Sürüm Geçişi / Uyarı
+  u8g2.setFont(u8g2_font_5x7_tr);
+  String foot;
+  if (targetVer && targetVer[0]) {
+    foot = "v" + String(OTA_CURRENT_VER) + " -> v" + String(targetVer);
+  } else {
+    foot = "Cihazi Kapatmayin!";
+  }
+  int fw = u8g2.getStrWidth(foot.c_str());
+  u8g2.drawStr((fw < 124) ? (128 - fw) / 2 : 2, 62, foot.c_str());
 
   u8g2.sendBuffer();
 }

@@ -8,6 +8,7 @@
 #include "ShaTests/nerdSHA256plus.h"
 #include "stratum.h"
 #include "mining.h"
+#include "githubOta.h"
 #include "utils.h"
 #include "monitor.h"
 #include "timeconst.h"
@@ -1303,7 +1304,9 @@ void runMonitor(void *name)
         upTime ++;
       }
 
-      drawCurrentScreen(mElapsed);
+      if (!otaIsInProgress()) {
+        drawCurrentScreen(mElapsed);
+      }
 
       // Monitor state when hashrate is 0.0
       if (elapsedKHs == 0)

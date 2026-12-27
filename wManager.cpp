@@ -23,6 +23,7 @@
 #include "setupPortal.h"
 #include "jsqr_gz.h"
 #include "farmManager.h"
+#include "githubOta.h"
 
 
 // Flag for saving data
@@ -441,6 +442,9 @@ void init_WifiManager()
         Serial.println(WiFi.localIP());
 
         farmInitAfterWifi(provMasterIp);
+        String bootVerInfo = "v" + String(OTA_CURRENT_VER) + " | Farmer #" + String(farmGetFarmerNumber());
+        drawStatusScreen("3DBRINT FARM", "http://3dbrint.local", bootVerInfo.c_str());
+        delay(2000);
     }
 }
 

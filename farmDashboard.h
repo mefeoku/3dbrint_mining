@@ -327,7 +327,7 @@ html,body{
       </div>
     </div>
     <div class="hdr-right">
-      <button type="button" class="badge" id="fw-ver" title="Sürüm Yeniliklerini Gör" onclick="showReleaseNotesPopup()">3dbrint Farm v2.3.0</button>
+      <button type="button" class="badge" id="fw-ver" title="Sürüm Yeniliklerini Gör" onclick="showReleaseNotesPopup()">3dbrint Farm v2.4.0</button>
       <button type="button" class="ota-hdr-btn" id="hdr-ota-btn" onclick="openOtaModal(true)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         <span id="hdr-ota-txt">Güncellemeyi Denetle</span>
@@ -366,7 +366,7 @@ html,body{
   <div id="ota-new-banner" class="upd-banner">
     <div class="ub-top">
       <div class="ub-title">&#128640; <span id="nb-title">Yeni Güncelleme Yayınlandı!</span></div>
-      <span class="badge" id="nb-ver-jump">v2.3.0 &rarr; v2.4.0</span>
+      <span class="badge" id="nb-ver-jump">v2.4.0 &rarr; v2.5.0</span>
     </div>
     <div class="ub-notes"><b>Yayınlanan Yenilikler</b><span id="nb-notes"></span></div>
     <div class="ub-acts">
@@ -558,7 +558,7 @@ html,body{
       <div class="card-title">GitHub OTA &amp; Otomatik Firmware Güncelleme</div>
       <div class="card-sub">Cihazlar en son sürümü <strong>mefeoku/3dbrint_mining</strong> GitHub deposundan otomatik çeker veya kendi bilgisayarınızdan manuel <code>.bin</code> yükleyebilirsiniz.</div>
       <div class="pool-chips" style="margin-bottom:10px;">
-        <div class="info-chip"><strong>Mevcut Sürüm:</strong> <span id="ota-tab-cur" style="color:var(--pri);font-weight:800;">v2.3.0</span></div>
+        <div class="info-chip"><strong>Mevcut Sürüm:</strong> <span id="ota-tab-cur" style="color:var(--pri);font-weight:800;">v2.4.0</span></div>
         <div class="info-chip"><strong>Depo:</strong> <a href="https://github.com/mefeoku/3dbrint_mining" target="_blank">mefeoku/3dbrint_mining &#8599;</a></div>
       </div>
 
@@ -606,13 +606,13 @@ html,body{
   <div class="modal">
     <h3>
       <span id="om-title">Güncelleme Merkezi</span>
-      <span class="badge" id="om-badge">v2.3.0</span>
+      <span class="badge" id="om-badge">v2.4.0</span>
     </h3>
 
     <!-- Ekran 1: Denetleme ve Secim Ekrani -->
     <div id="om-check">
       <div class="om-grid">
-        <div class="om-kv"><div class="om-k">Kurulu Sürüm</div><div class="om-v" id="om-cur">v2.3.0</div></div>
+        <div class="om-kv"><div class="om-k">Kurulu Sürüm</div><div class="om-v" id="om-cur">v2.4.0</div></div>
         <div class="om-kv"><div class="om-k">GitHub En Son</div><div class="om-v" id="om-lat">Denetleniyor...</div></div>
       </div>
       <div class="om-kv" style="margin-bottom:10px;"><div class="om-k">Donanım Modeli</div><div class="om-v" id="om-hw">--</div></div>
@@ -653,7 +653,7 @@ var lastData = null;
 var curFilter = 'all';
 var curWallet = '';
 var nodeByMac = {};
-var otaState = { currentVer: '2.3.0', releaseNotes: '', latestVer: '', latestNotes: '', hasUpdate: false, hwTitle: '' };
+var otaState = { currentVer: '2.4.0', releaseNotes: '', latestVer: '', latestNotes: '', hasUpdate: false, hwTitle: '' };
 var otaRunning = false;
 var otaTrackMode = '';
 var otaTrackTargets = [];
@@ -849,7 +849,7 @@ function showReleaseNotesPopup() {
 }
 
 function syncOtaUi() {
-  var cur = otaState.currentVer || '2.3.0';
+  var cur = otaState.currentVer || '2.4.0';
   var lat = otaState.latestVer || '';
   var hasU = !!otaState.hasUpdate;
   var relN = otaState.releaseNotes || '';
@@ -1006,7 +1006,7 @@ function renderCached() { if (lastData) renderStatus(lastData); }
 
 function renderStatus(data) {
   lastData = data;
-  document.getElementById('fw-ver').textContent = data.fwVersion || '3dbrint Farm v2.3.0';
+  document.getElementById('fw-ver').textContent = data.fwVersion || '3dbrint Farm v2.4.0';
   var s = data.summary || {};
   document.getElementById('sum-hr').textContent = Number(s.totalHashrate || 0).toFixed(2) + ' kH/s';
   document.getElementById('sum-cnt').textContent = (s.onlineCount || 0) + ' / ' + (s.totalCount || 0);
@@ -1065,6 +1065,12 @@ function renderStatus(data) {
   }
 
   var nodes = data.nodes || [];
+  nodes.sort(function(a, b) {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    var fa = (a.farmerNum > 0) ? a.farmerNum : 999;
+    var fb = (b.farmerNum > 0) ? b.farmerNum : 999;
+    return fa - fb;
+  });
   nodeByMac = {};
   for (var i = 0; i < nodes.length; i++) {
     if (nodes[i] && nodes[i].mac) nodeByMac[nodes[i].mac] = nodes[i];
@@ -1118,6 +1124,7 @@ function renderStatus(data) {
     var sigCls = rssi === 0 ? '' : (rssi >= -68 ? 'sig-ok' : (rssi >= -82 ? 'sig-mid' : 'sig-bad'));
 
     var roleTag = n.isMaster ? '<span class="tag m">MASTER</span>' : '<span class="tag">WORKER</span>';
+    var fNumTag = (n.farmerNum && n.farmerNum > 0) ? '<span class="tag m">#' + esc(n.farmerNum) + '</span>' : '';
     var varTag = '<span class="tag v">' + esc(n.variant || 'ESP32-C3') + '</span>';
     var fwStr = n.fwVer ? ('v' + esc(n.fwVer)) : 'Eski';
     var needsUpd = n.online && (otaState.hasUpdate || !n.fwVer || n.fwVer !== expectVer);
@@ -1130,7 +1137,7 @@ function renderStatus(data) {
       '<div class="node-top">' +
         '<div>' +
           '<div class="node-name">' + esc(n.name) + '</div>' +
-          '<div class="badges">' + roleTag + varTag + fwTag + '</div>' +
+          '<div class="badges">' + fNumTag + roleTag + varTag + fwTag + '</div>' +
         '</div>' +
         '<span class="st-pill ' + stCls + pulseCls + '"><span class="dot"></span>' + stTxt + '</span>' +
       '</div>' +

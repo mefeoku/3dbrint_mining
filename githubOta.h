@@ -7,8 +7,8 @@
 #define GITHUB_OTA_DEFAULT_REPO "mefeoku/3dbrint_mining"
 #define GITHUB_OTA_BRANCH "main"
 #define GITHUB_OTA_MANIFEST_URL "https://raw.githubusercontent.com/" GITHUB_OTA_DEFAULT_REPO "/" GITHUB_OTA_BRANCH "/version.json"
-#define OTA_CURRENT_VER "2.3.0"
-#define OTA_RELEASE_NOTES "Yenilenen karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, canli guncelleme bildirimleri, surum notlari ve tek/toplu guncelleme ekranlari."
+#define OTA_CURRENT_VER "2.4.0"
+#define OTA_RELEASE_NOTES "Acilis ekraninda arayuz linki ve surum gosterimi, canli MB/% OTA ekranlari, eszamanli acilista farm kesif/split-brain duzeltmesi ve dinamik Farmer numarasi (#1-#99)."
 
 String otaGetHardwareKey();
 String otaGetHardwareTitle();

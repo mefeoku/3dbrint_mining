@@ -105,6 +105,8 @@ struct FarmNode {
   bool identifying = false;
   uint32_t cfgVer = 1;
   String fwVer;
+  int farmerNum = 0;
+  uint32_t bootNonce = 0;
   uint32_t lastSeenMs = 0;
 
   // Bekleyen komut kuyrugu (HTTP fallback)
@@ -142,6 +144,14 @@ static bool g_espNowMasterActive = false;
 static TaskHandle_t g_farmTaskHandle = nullptr;
 
 static String g_myMac;
+static String g_masterMac;
+static uint32_t g_myBootNonce = 0;
+static volatile int g_myFarmerNum = 0;
+static uint8_t g_nextFarmerNum = 1;
+static volatile int g_knownOnlineCount = 1;
+static uint32_t g_lastMasterBeaconMs = 0;
+static String g_pendingDemoteIp;
+static uint8_t g_pendingDemoteHits = 0;
 static uint32_t g_nextCmdId = 1;
 static uint32_t g_lastExecCmdId = 0;
 static uint32_t g_identifyUntilMs = 0;
@@ -230,20 +240,60 @@ FarmRole farmGetRole() {
   return g_role;
 }
 
-int farmGetOnlineCount() {
-  if (g_role == FARM_ROLE_NONE) return 0;
-  if (g_role == FARM_ROLE_WORKER) return 1;
-  std::lock_guard<std::mutex> lock(g_farmMutex);
-  int cnt = 1; // Master kendisi online
-  uint32_t now = millis();
+static uint32_t genBootNonce() {
+  uint32_t v = esp_random();
+  return (v == 0) ? (millis() | 1UL) : v;
+}
+
+static bool isFarmerNumUsedByOnlineLocked(int num, uint32_t now) {
+  if (g_myFarmerNum == num) return true;
   for (int i = 0; i < MAX_FARM_NODES; i++) {
     if (g_farmNodes[i].used && !g_farmNodes[i].isMaster) {
-      if ((now - g_farmNodes[i].lastSeenMs) < 25000UL) {
+      if ((now - g_farmNodes[i].lastSeenMs) < 40000UL && g_farmNodes[i].farmerNum == num) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Mutex tutulurken cagrilmalidir: 1..99 arasi siradaki numarayi verir
+static int allocateFarmerNumLocked() {
+  uint32_t now = millis();
+  for (int tries = 0; tries < 99; tries++) {
+    int cand = (int)g_nextFarmerNum;
+    g_nextFarmerNum++;
+    if (g_nextFarmerNum > 99) g_nextFarmerNum = 1;
+    if (!isFarmerNumUsedByOnlineLocked(cand, now)) {
+      return cand;
+    }
+  }
+  int fallback = (int)g_nextFarmerNum;
+  g_nextFarmerNum = (g_nextFarmerNum >= 99) ? 1 : (g_nextFarmerNum + 1);
+  return fallback;
+}
+
+static int countOnlineNodesLocked(uint32_t now) {
+  int cnt = 1; // Master kendisi online
+  for (int i = 0; i < MAX_FARM_NODES; i++) {
+    if (g_farmNodes[i].used && !g_farmNodes[i].isMaster) {
+      if ((now - g_farmNodes[i].lastSeenMs) < 40000UL) {
         cnt++;
       }
     }
   }
   return cnt;
+}
+
+int farmGetFarmerNumber() {
+  return (int)g_myFarmerNum;
+}
+
+int farmGetOnlineCount() {
+  if (g_role == FARM_ROLE_NONE) return 0;
+  if (g_role == FARM_ROLE_WORKER) return (int)g_knownOnlineCount;
+  std::lock_guard<std::mutex> lock(g_farmMutex);
+  return countOnlineNodesLocked(millis());
 }
 
 bool farmIsIdentifying() {
@@ -480,28 +530,47 @@ static void executeLocalCmd(const String& cmd, const String& arg) {
 // ============================================================================
 // Ag Uzerinde Master Kesfi (HTTP Ping + UDP Broadcast + mDNS)
 // ============================================================================
+static void sendBroadcastUdp(WiFiUDP& udp, uint16_t port, const char* msg) {
+  IPAddress subnetBc = WiFi.broadcastIP();
+  if (subnetBc != IPAddress(0, 0, 0, 0) && subnetBc != IPAddress(255, 255, 255, 255)) {
+    udp.beginPacket(subnetBc, port);
+    udp.print(msg);
+    udp.endPacket();
+  }
+  udp.beginPacket(IPAddress(255, 255, 255, 255), port);
+  udp.print(msg);
+  udp.endPacket();
+}
+
 static bool probeMasterHttp(IPAddress ip) {
   if (ip == IPAddress(0, 0, 0, 0) || ip == WiFi.localIP()) return false;
-  WiFiClient wc;
-  HTTPClient http;
-  http.setConnectTimeout(1200);
-  http.setTimeout(1200);
-  String url = String("http://") + ip.toString() + "/api/farm/ping";
-  if (!http.begin(wc, url)) return false;
-  int code = http.GET();
-  bool ok = false;
-  if (code == HTTP_CODE_OK) {
-    String payload = http.getString();
-    JsonDocument doc;
-    if (!deserializeJson(doc, payload)) {
-      const char* r = doc["role"] | "";
-      if (strcmp(r, "master") == 0) {
-        ok = true;
+  for (int tries = 0; tries < 2; tries++) {
+    WiFiClient wc;
+    HTTPClient http;
+    http.setConnectTimeout(900);
+    http.setTimeout(900);
+    String url = String("http://") + ip.toString() + "/api/farm/ping";
+    bool ok = false;
+    if (http.begin(wc, url)) {
+      int code = http.GET();
+      if (code == HTTP_CODE_OK) {
+        String payload = http.getString();
+        JsonDocument doc;
+        if (!deserializeJson(doc, payload)) {
+          const char* r = doc["role"] | "";
+          if (strcmp(r, "master") == 0) {
+            String rMac = doc["mac"] | "";
+            if (rMac.length() > 0) g_masterMac = rMac;
+            ok = true;
+          }
+        }
       }
+      http.end();
     }
+    if (ok) return true;
+    delay(80);
   }
-  http.end();
-  return ok;
+  return false;
 }
 
 static IPAddress discoverMasterOnLan(IPAddress hintIp, bool initTempMdns) {
@@ -512,40 +581,53 @@ static IPAddress discoverMasterOnLan(IPAddress hintIp, bool initTempMdns) {
     }
   }
 
-  // 1) UDP Broadcast ile "3DBRINT_WHO_IS_MASTER" sor (mDNS calismayan modemlerde bile aninda bulur)
+  // 1) UDP Broadcast (Hem subnet broadcast hem 255.255.255.255) ile en dusuk MAC'li Master'i bul
   WiFiUDP udp;
-  if (udp.begin(0)) {
-    for (int attempt = 0; attempt < 3; attempt++) {
-      udp.beginPacket(IPAddress(255, 255, 255, 255), FARM_UDP_DISCOVERY_PORT);
-      udp.print("3DBRINT_WHO_IS_MASTER");
-      udp.endPacket();
+  IPAddress bestIp(0, 0, 0, 0);
+  String bestMac;
+  if (udp.begin(FARM_UDP_DISCOVERY_PORT)) {
+    for (int attempt = 0; attempt < 4; attempt++) {
+      sendBroadcastUdp(udp, FARM_UDP_DISCOVERY_PORT, "3DBRINT_WHO_IS_MASTER");
 
       uint32_t waitStart = millis();
-      while (millis() - waitStart < 300) {
+      while (millis() - waitStart < 450) {
         int pkt = udp.parsePacket();
         if (pkt > 0) {
-          char buf[128];
+          char buf[160];
           int n = udp.read(buf, sizeof(buf) - 1);
           if (n > 0) {
             buf[n] = '\0';
             String msg(buf);
-            if (msg.startsWith("3DBRINT_MASTER|")) {
+            if (msg.startsWith("3DBRINT_MASTER|") || msg.startsWith("3DBRINT_MASTER_BEACON|")) {
               int p1 = msg.indexOf('|');
               int p2 = msg.indexOf('|', p1 + 1);
               String ipStr = (p2 > p1) ? msg.substring(p1 + 1, p2) : msg.substring(p1 + 1);
+              String macStr = (p2 > p1) ? msg.substring(p2 + 1) : "";
               IPAddress cand;
-              if (cand.fromString(ipStr) && cand != WiFi.localIP() && probeMasterHttp(cand)) {
-                udp.stop();
-                Serial.printf("[FARM] UDP ile Master bulundu: %s\n", cand.toString().c_str());
-                return cand;
+              if (cand.fromString(ipStr) && cand != WiFi.localIP()) {
+                if (bestIp == IPAddress(0, 0, 0, 0) || (macStr.length() > 0 && (bestMac.length() == 0 || macStr < bestMac))) {
+                  bestIp = cand;
+                  bestMac = macStr;
+                }
               }
             }
           }
         }
         delay(10);
       }
+      if (bestIp != IPAddress(0, 0, 0, 0) && attempt >= 1) {
+        break;
+      }
     }
     udp.stop();
+  }
+
+  if (bestIp != IPAddress(0, 0, 0, 0)) {
+    if (probeMasterHttp(bestIp)) {
+      g_masterMac = bestMac;
+      Serial.printf("[FARM] UDP ile Master bulundu: %s (%s)\n", bestIp.toString().c_str(), bestMac.c_str());
+      return bestIp;
+    }
   }
 
   // 2) mDNS ile "3dbrint.local" sorgula
@@ -554,7 +636,7 @@ static IPAddress discoverMasterOnLan(IPAddress hintIp, bool initTempMdns) {
     String host = "3dbrint-" + farmGetShortMac();
     MDNS.begin(host.c_str());
   }
-  IPAddress mdnsIp = MDNS.queryHost("3dbrint", 1500);
+  IPAddress mdnsIp = MDNS.queryHost("3dbrint", 1200);
   if (mdnsIp != IPAddress(0, 0, 0, 0) && mdnsIp != WiFi.localIP()) {
     if (probeMasterHttp(mdnsIp)) {
       Serial.printf("[FARM] mDNS ile Master bulundu: %s\n", mdnsIp.toString().c_str());
@@ -589,6 +671,7 @@ static void fillSelfNode(FarmNode& selfNode) {
   selfNode.identifying = farmIsIdentifying();
   selfNode.cfgVer = Settings.farmConfigVer;
   selfNode.fwVer = OTA_CURRENT_VER;
+  selfNode.farmerNum = (int)g_myFarmerNum;
   selfNode.lastSeenMs = millis();
 }
 
@@ -603,16 +686,17 @@ static void sendUdpCmdToWorker(const String& ipStr, const String& macStr, const 
 
 static void broadcastUdpSync() {
   if (!g_discUdpActive) return;
-  g_discUdp.beginPacket(IPAddress(255, 255, 255, 255), FARM_UDP_CMD_PORT);
-  g_discUdp.print("3DBRINT_SYNC");
-  g_discUdp.endPacket();
+  sendBroadcastUdp(g_discUdp, FARM_UDP_CMD_PORT, "3DBRINT_SYNC");
 }
 
 static void sendMasterBeacon() {
   if (!g_discUdpActive || WiFi.status() != WL_CONNECTED) return;
-  g_discUdp.beginPacket(IPAddress(255, 255, 255, 255), FARM_UDP_DISCOVERY_PORT);
-  g_discUdp.printf("3DBRINT_MASTER_BEACON|%s|%s", WiFi.localIP().toString().c_str(), farmGetMacString().c_str());
-  g_discUdp.endPacket();
+  char msg[96];
+  snprintf(msg, sizeof(msg), "3DBRINT_MASTER_BEACON|%s|%s",
+           WiFi.localIP().toString().c_str(), farmGetMacString().c_str());
+  // Hem discovery portuna (diger Master/yeni acilanlar icin) hem cmd portuna (mevcut Worker'lar icin) gonder
+  sendBroadcastUdp(g_discUdp, FARM_UDP_DISCOVERY_PORT, msg);
+  sendBroadcastUdp(g_discUdp, FARM_UDP_CMD_PORT, msg);
   g_lastBeaconMs = millis();
 }
 
@@ -709,6 +793,7 @@ static void handleMasterStatus() {
     obj["identifying"] = n.identifying;
     obj["cfgVer"] = n.cfgVer;
     obj["fwVer"] = n.fwVer;
+    obj["farmerNum"] = n.farmerNum;
 
     totalCnt++;
     if (online) {
@@ -727,7 +812,7 @@ static void handleMasterStatus() {
     uint32_t now = millis();
     for (int i = 0; i < MAX_FARM_NODES; i++) {
       if (g_farmNodes[i].used && !g_farmNodes[i].isMaster) {
-        bool isOnline = ((now - g_farmNodes[i].lastSeenMs) < 25000UL);
+        bool isOnline = ((now - g_farmNodes[i].lastSeenMs) < 40000UL);
         appendNode(g_farmNodes[i], isOnline);
       }
     }
@@ -763,7 +848,10 @@ static void handleMasterReport() {
   }
 
   uint32_t ackCmdId = inDoc["ackCmdId"] | 0;
+  uint32_t inBootNonce = inDoc["bootNonce"] | 0;
   uint32_t outCmdId = 0;
+  int assignedFarmerNum = 0;
+  int onlineCnt = 1;
   String outCmd;
   String outArg;
 
@@ -791,14 +879,24 @@ static void handleMasterReport() {
       }
     }
 
+    bool isFreshJoin = false;
     if (slot == -1) {
       slot = (emptySlot != -1) ? emptySlot : oldestSlot;
       g_farmNodes[slot] = FarmNode();
       g_farmNodes[slot].used = true;
       g_farmNodes[slot].mac = mac;
+      isFreshJoin = true;
     }
 
     FarmNode& n = g_farmNodes[slot];
+    bool wasOffline = ((now - n.lastSeenMs) >= 40000UL);
+    bool rebooted = (inBootNonce != 0 && n.bootNonce != 0 && inBootNonce != n.bootNonce);
+    if (isFreshJoin || wasOffline || rebooted || n.farmerNum <= 0 || n.farmerNum > 99) {
+      n.farmerNum = allocateFarmerNumLocked();
+    }
+    if (inBootNonce != 0) n.bootNonce = inBootNonce;
+    assignedFarmerNum = n.farmerNum;
+
     n.isMaster = false;
     n.ip = inDoc["ip"] | g_farmServer->client().remoteIP().toString();
     n.name = inDoc["name"] | mac;
@@ -817,7 +915,8 @@ static void handleMasterReport() {
     n.identifying = inDoc["identifying"] | false;
     n.cfgVer = inDoc["cfgVer"] | 1;
     n.fwVer = inDoc["fwVer"] | "";
-    n.lastSeenMs = millis();
+    n.lastSeenMs = now;
+    onlineCnt = countOnlineNodesLocked(now);
 
     if (ackCmdId != 0 && ackCmdId == n.pendingCmdId) {
       n.pendingCmdId = 0;
@@ -833,6 +932,8 @@ static void handleMasterReport() {
 
   JsonDocument resp;
   resp["ok"] = true;
+  resp["farmerNum"] = assignedFarmerNum;
+  resp["onlineCount"] = onlineCnt;
   resp["configVer"] = Settings.farmConfigVer;
   resp["pool"] = Settings.PoolAddress;
   resp["port"] = Settings.PoolPort;
@@ -1021,6 +1122,14 @@ static void farmBecomeMaster() {
   teardownNetworkServices();
   g_role = FARM_ROLE_MASTER;
   g_masterIp = WiFi.localIP();
+  g_masterMac = farmGetMacString();
+  g_pendingDemoteIp = "";
+  g_pendingDemoteHits = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_farmMutex);
+    g_nextFarmerNum = 1;
+    g_myFarmerNum = allocateFarmerNumLocked(); // Master ilk giren -> #1
+  }
 
   MDNS.end();
   if (MDNS.begin("3dbrint")) {
@@ -1054,13 +1163,19 @@ static void farmBecomeMaster() {
   }
   startMasterEspNow();
   sendMasterBeacon();
-  Serial.printf("[FARM] Master IP: %s\n", WiFi.localIP().toString().c_str());
+  delay(120);
+  sendMasterBeacon();
+  Serial.printf("[FARM] Master IP: %s | Farmer #%d\n", WiFi.localIP().toString().c_str(), (int)g_myFarmerNum);
 }
 
 static void farmBecomeWorker(IPAddress masterIp) {
   teardownNetworkServices();
   g_role = FARM_ROLE_WORKER;
   g_masterIp = masterIp;
+  g_myBootNonce = genBootNonce();
+  g_lastMasterBeaconMs = millis();
+  g_pendingDemoteIp = "";
+  g_pendingDemoteHits = 0;
 
   MDNS.end();
   String host = "3dbrint-" + farmGetShortMac();
@@ -1094,12 +1209,22 @@ static void farmBecomeWorker(IPAddress masterIp) {
 // ============================================================================
 static void runFarmSyncTask(void* param) {
   int failCount = 0;
-  uint32_t lastSendMs = 0;
+  uint8_t m[6] = {0};
+  WiFi.macAddress(m);
+  // 11+ kart ayni anda Master WebServer'i bogmasin diye MAC bazli kademeli raporlama
+  uint32_t reportIntervalMs = 5000UL + (uint32_t)(m[5] % 10) * 300UL;
+  uint32_t lastSendMs = millis();
+  bool firstReportPending = true;
+
+  if (g_role == FARM_ROLE_WORKER) {
+    vTaskDelay((400 + (m[5] % 12) * 250) / portTICK_PERIOD_MS);
+  }
 
   while (true) {
     if (g_role == FARM_ROLE_WORKER && WiFi.status() == WL_CONNECTED && !g_pendingBecomeMaster && !g_pendingSwitchMaster) {
       uint32_t now = millis();
-      if (g_syncNowFlag || (now - lastSendMs >= 5000UL)) {
+      if (firstReportPending || g_syncNowFlag || (now - lastSendMs >= reportIntervalMs)) {
+        firstReportPending = false;
         g_syncNowFlag = false;
         lastSendMs = now;
 
@@ -1122,63 +1247,77 @@ static void runFarmSyncTask(void* param) {
         doc["identifying"] = farmIsIdentifying();
         doc["cfgVer"] = Settings.farmConfigVer;
         doc["fwVer"] = OTA_CURRENT_VER;
+        doc["bootNonce"] = g_myBootNonce;
         doc["ackCmdId"] = g_lastExecCmdId;
 
         String payload;
         serializeJson(doc, payload);
 
-        WiFiClient wc;
-        HTTPClient http;
-        http.setConnectTimeout(1500);
-        http.setTimeout(1500);
         String url = String("http://") + g_masterIp.toString() + "/api/farm/report";
         bool ok = false;
-        if (http.begin(wc, url)) {
-          http.addHeader(F("Content-Type"), F("application/json"));
-          int code = http.POST(payload);
-          if (code == HTTP_CODE_OK) {
-            ok = true;
-            failCount = 0;
-            String respStr = http.getString();
-            JsonDocument rDoc;
-            if (!deserializeJson(rDoc, respStr)) {
-              uint32_t mVer = rDoc["configVer"] | 1;
-              const char* mWallet = rDoc["wallet"] | "";
-              bool needCfg = (mVer != Settings.farmConfigVer) ||
-                             (Settings.BtcWallet[0] == '\0' && mWallet[0] != '\0');
-              uint32_t cid = rDoc["cmdId"] | 0;
-              const char* cmdStr = rDoc["cmd"] | "";
-              const char* argStr = rDoc["arg"] | "";
+        for (int tries = 0; tries < 2 && !ok; tries++) {
+          WiFiClient wc;
+          HTTPClient http;
+          http.setConnectTimeout(1800);
+          http.setTimeout(1800);
+          if (http.begin(wc, url)) {
+            http.addHeader(F("Content-Type"), F("application/json"));
+            int code = http.POST(payload);
+            if (code == HTTP_CODE_OK) {
+              ok = true;
+              failCount = 0;
+              String respStr = http.getString();
+              JsonDocument rDoc;
+              if (!deserializeJson(rDoc, respStr)) {
+                int fNum = rDoc["farmerNum"] | 0;
+                if (fNum >= 1 && fNum <= 99) g_myFarmerNum = fNum;
+                int oCnt = rDoc["onlineCount"] | 0;
+                if (oCnt >= 1) g_knownOnlineCount = oCnt;
 
-              if (needCfg || (cid != 0 && cid != g_lastExecCmdId && cmdStr[0] != '\0')) {
-                std::lock_guard<std::mutex> lock(g_farmMutex);
-                if (needCfg) {
-                  g_pendingCfg.hasUpdate = true;
-                  g_pendingCfg.pool = rDoc["pool"] | Settings.PoolAddress;
-                  g_pendingCfg.port = rDoc["port"] | Settings.PoolPort;
-                  g_pendingCfg.poolPass = rDoc["poolPass"] | String(Settings.PoolPassword);
-                  g_pendingCfg.wallet = String(mWallet);
-                  g_pendingCfg.tz = rDoc["tz"] | Settings.Timezone;
-                  g_pendingCfg.saveStats = rDoc["saveStats"] | Settings.saveStats;
-                  g_pendingCfg.cfgVer = mVer;
-                  g_pendingCfg.wifiSsid2 = rDoc["wifi2"] | Settings.WifiSSID2;
-                  g_pendingCfg.wifiPass2 = rDoc["wifiPass2"] | Settings.WifiPW2;
-                  g_pendingCfg.maxTemp = rDoc["maxTemp"] | Settings.MaxTemp;
-                }
-                if (cid != 0 && cid != g_lastExecCmdId && cmdStr[0] != '\0') {
-                  g_queuedLocalCmd.pending = true;
-                  g_queuedLocalCmd.cmdId = cid;
-                  g_queuedLocalCmd.cmd = String(cmdStr);
-                  g_queuedLocalCmd.arg = String(argStr);
+                uint32_t mVer = rDoc["configVer"] | 1;
+                const char* mWallet = rDoc["wallet"] | "";
+                bool needCfg = (mVer != Settings.farmConfigVer) ||
+                               (Settings.BtcWallet[0] == '\0' && mWallet[0] != '\0');
+                uint32_t cid = rDoc["cmdId"] | 0;
+                const char* cmdStr = rDoc["cmd"] | "";
+                const char* argStr = rDoc["arg"] | "";
+
+                if (needCfg || (cid != 0 && cid != g_lastExecCmdId && cmdStr[0] != '\0')) {
+                  std::lock_guard<std::mutex> lock(g_farmMutex);
+                  if (needCfg) {
+                    g_pendingCfg.hasUpdate = true;
+                    g_pendingCfg.pool = rDoc["pool"] | Settings.PoolAddress;
+                    g_pendingCfg.port = rDoc["port"] | Settings.PoolPort;
+                    g_pendingCfg.poolPass = rDoc["poolPass"] | String(Settings.PoolPassword);
+                    g_pendingCfg.wallet = String(mWallet);
+                    g_pendingCfg.tz = rDoc["tz"] | Settings.Timezone;
+                    g_pendingCfg.saveStats = rDoc["saveStats"] | Settings.saveStats;
+                    g_pendingCfg.cfgVer = mVer;
+                    g_pendingCfg.wifiSsid2 = rDoc["wifi2"] | Settings.WifiSSID2;
+                    g_pendingCfg.wifiPass2 = rDoc["wifiPass2"] | Settings.WifiPW2;
+                    g_pendingCfg.maxTemp = rDoc["maxTemp"] | Settings.MaxTemp;
+                  }
+                  if (cid != 0 && cid != g_lastExecCmdId && cmdStr[0] != '\0') {
+                    g_queuedLocalCmd.pending = true;
+                    g_queuedLocalCmd.cmdId = cid;
+                    g_queuedLocalCmd.cmd = String(cmdStr);
+                    g_queuedLocalCmd.arg = String(argStr);
+                  }
                 }
               }
             }
+            http.end();
           }
-          http.end();
+          if (!ok && tries == 0) vTaskDelay(250 / portTICK_PERIOD_MS);
         }
 
         if (!ok) {
-          failCount++;
+          // Master hala UDP beacon gonderiyorsa sadece mesguldur -> split-brain olmasin diye yukselme!
+          if (millis() - g_lastMasterBeaconMs < 20000UL) {
+            failCount = 0;
+          } else {
+            failCount++;
+          }
           if (failCount >= 6) {
             failCount = 0;
             Serial.println("[FARM] Master'a ulasilamadi, agda yeni Master araniyor...");
@@ -1188,9 +1327,7 @@ static void runFarmSyncTask(void* param) {
               g_pendingSwitchMaster = true;
             } else {
               // Yukselmeden once carpismayi onlemek icin MAC bazli deterministik bekleme
-              uint8_t m[6] = {0};
-              WiFi.macAddress(m);
-              vTaskDelay(((m[5] % 10) * 350 + 200) / portTICK_PERIOD_MS);
+              vTaskDelay((((m[4] ^ m[5]) % 16) * 350 + 250) / portTICK_PERIOD_MS);
               IPAddress recheck = discoverMasterOnLan(IPAddress(0, 0, 0, 0), false);
               if (recheck != IPAddress(0, 0, 0, 0)) {
                 g_pendingNewMasterIp = recheck;
@@ -1213,12 +1350,13 @@ static void runFarmSyncTask(void* param) {
 // ============================================================================
 void farmInitAfterWifi(IPAddress knownMasterIp) {
   farmEnsureDeviceName(&Settings);
+  g_myBootNonce = genBootNonce();
 
   if (knownMasterIp == IPAddress(0, 0, 0, 0)) {
-    // Ayni anda prize takilan cihazlarin yarisini onlemek icin MAC bazli jitter
+    // Ayni anda prize takilan 11+ cihazin split-brain yarisini onlemek icin genis MAC jitter
     uint8_t m[6] = {0};
     WiFi.macAddress(m);
-    uint32_t jitterMs = (m[5] % 12) * 180;
+    uint32_t jitterMs = ((uint32_t)(m[4] ^ m[5]) % 20) * 240 + (uint32_t)(m[5] % 5) * 90;
     delay(jitterMs);
   }
 
@@ -1345,17 +1483,22 @@ void farmLoop() {
               String myMac = farmGetMacString();
               if (otherMac.length() > 0 && otherMac != myMac && otherMac < myMac) {
                 IPAddress otherIp;
-                if (otherIp.fromString(otherIpStr) && probeMasterHttp(otherIp)) {
-                  Serial.printf("[FARM] Daha dusuk MAC'li Master (%s) algilandi -> Worker moduna geciliyor\n", otherIpStr.c_str());
-                  farmBecomeWorker(otherIp);
-                  return;
+                if (otherIp.fromString(otherIpStr)) {
+                  if (g_pendingDemoteIp == otherIpStr) g_pendingDemoteHits++;
+                  else { g_pendingDemoteIp = otherIpStr; g_pendingDemoteHits = 1; }
+                  // HTTP dogrulaması basariliysa veya 2 kez ust uste daha dusuk MAC'li beacon alindiysa Worker'a gec
+                  if (probeMasterHttp(otherIp) || g_pendingDemoteHits >= 2) {
+                    Serial.printf("[FARM] Daha dusuk MAC'li Master (%s) algilandi -> Worker moduna geciliyor\n", otherIpStr.c_str());
+                    farmBecomeWorker(otherIp);
+                    return;
+                  }
                 }
               }
             }
           }
         }
       }
-      if (now - g_lastBeaconMs >= 15000UL) {
+      if (now - g_lastBeaconMs >= 5000UL) {
         sendMasterBeacon();
       }
     }
@@ -1370,6 +1513,25 @@ void farmLoop() {
           String msg(buf);
           if (msg == "3DBRINT_SYNC") {
             g_syncNowFlag = true;
+          } else if (msg.startsWith("3DBRINT_MASTER_BEACON|")) {
+            int p1 = msg.indexOf('|');
+            int p2 = msg.indexOf('|', p1 + 1);
+            if (p2 > p1) {
+              String bIpStr = msg.substring(p1 + 1, p2);
+              String bMac = msg.substring(p2 + 1);
+              IPAddress bIp;
+              if (bIp.fromString(bIpStr) && bIp != WiFi.localIP()) {
+                if (bIp == g_masterIp) {
+                  g_lastMasterBeaconMs = millis();
+                  if (bMac.length() > 0) g_masterMac = bMac;
+                } else if (bMac.length() > 0 && (g_masterMac.length() == 0 || bMac < g_masterMac)) {
+                  Serial.printf("[FARM] Worker daha dusuk MAC'li Master (%s) buldu -> Geciliyor\n", bIpStr.c_str());
+                  g_masterMac = bMac;
+                  g_pendingNewMasterIp = bIp;
+                  g_pendingSwitchMaster = true;
+                }
+              }
+            }
           } else if (msg.startsWith("3DBRINT_CMD|")) {
             int p1 = msg.indexOf('|');
             int p2 = msg.indexOf('|', p1 + 1);

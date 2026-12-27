@@ -1,8 +1,8 @@
 {
-  "version": "2.3.0",
-  "name": "3dbrint Farm v2.3.0",
+  "version": "2.4.0",
+  "name": "3dbrint Farm v2.4.0",
   "release_date": "2026-12-27",
-  "release_notes": "Yenilenen karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, canli guncelleme bildirimleri, surum notlari ve tek/toplu guncelleme ekranlari.",
+  "release_notes": "Acilis ekraninda arayuz linki ve surum gosterimi, canli MB/% OTA ekranlari, eszamanli acilista farm kesif/split-brain duzeltmesi ve dinamik Farmer numarasi (#1-#99).",
   "firmware": {
     "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
     "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",
