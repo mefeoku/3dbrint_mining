@@ -1,8 +1,8 @@
 {
-  "version": "2.2.0",
-  "name": "3dbrint Farm v2.2.0",
-  "release_date": "2026-11-22",
-  "release_notes": "Tek merkezli 3dbrint Farm mimarisi, Master 2s LED nabiz kalp atisi, cift cekirdek ESP32 DevKit v1 tam destegi, Zero-Touch ESP-NOW WiFi esleme ve tek tikla GitHub OTA guncellemesi.",
+  "version": "2.3.0",
+  "name": "3dbrint Farm v2.3.0",
+  "release_date": "2026-12-27",
+  "release_notes": "Yenilenen modern karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, ozel onay modallari, ilerleme cubuklu manuel Web OTA ve stabil v2.3.0 iyilestirmeleri.",
   "firmware": {
     "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
     "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",

@@ -7,6 +7,7 @@
 #define GITHUB_OTA_DEFAULT_REPO "mefeoku/3dbrint_mining"
 #define GITHUB_OTA_BRANCH "main"
 #define GITHUB_OTA_MANIFEST_URL "https://raw.githubusercontent.com/" GITHUB_OTA_DEFAULT_REPO "/" GITHUB_OTA_BRANCH "/version.json"
+#define OTA_CURRENT_VER "2.3.0"
 
 String otaGetHardwareKey();
 String otaGetHardwareTitle();

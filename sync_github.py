@@ -170,10 +170,10 @@ def update_version_manifest():
     vfile = os.path.join(BASE_DIR, "version.json")
     today = datetime.date.today().isoformat()
     data = {
-        "version": "2.2.0",
-        "name": "3dbrint Farm v2.2.0",
+        "version": "2.3.0",
+        "name": "3dbrint Farm v2.3.0",
         "release_date": today,
-        "release_notes": "Tek merkezli 3dbrint Farm mimarisi, Master 2s LED nabiz kalp atisi, cift cekirdek ESP32 DevKit v1 tam destegi, Zero-Touch ESP-NOW WiFi esleme ve tek tikla GitHub OTA guncellemesi.",
+        "release_notes": "Yenilenen modern karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, ozel onay modallari, ilerleme cubuklu manuel Web OTA ve stabil v2.3.0 iyilestirmeleri.",
         "firmware": {
             "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
             "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",
@@ -202,7 +202,7 @@ def git_sync_and_push(commit_msg=None):
     print("[*] GITHUB REPO SENKRONIZASYONU")
     print("="*65)
 
-    msg = commit_msg or f"Update 3dbrint Farm v2.2.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
+    msg = commit_msg or f"Update 3dbrint Farm v2.3.0 ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
     
     run_command("git config user.name \"mefeoku\"", cwd=BASE_DIR)
     run_command("git config user.email \"promefe46@gmail.com\"", cwd=BASE_DIR)
@@ -217,7 +217,7 @@ def git_sync_and_push(commit_msg=None):
         run_command("git branch -M main", cwd=BASE_DIR)
 
     print("[*] GitHub'a push ediliyor (git push origin main)...")
-    push_res = subprocess.run("git push -u origin main", shell=True, cwd=BASE_DIR, capture_output=True, text=True)
+    push_res = subprocess.run("git -c credential.helper= push -u origin main", shell=True, cwd=BASE_DIR, capture_output=True, text=True)
     if push_res.returncode == 0:
         print("[BASARILI] Tum surumler ve ikili dosyalar GitHub'a yuklendi!")
     else:

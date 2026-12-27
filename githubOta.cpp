@@ -139,7 +139,7 @@ bool otaCheckUpdate(String& outNewVer, String& outBinUrl, String& outNotes, bool
   outBinUrl = binUrl;
   outNotes = notes;
 
-  String currentVerStr = "2.2.0";
+  String currentVerStr = OTA_CURRENT_VER;
   outHasUpdate = isVersionNewer(newVer, currentVerStr);
 
   g_lastCheckedVer = newVer;
@@ -207,7 +207,7 @@ void otaRegisterRoutes(WebServer* server) {
   server->on("/api/ota/status", HTTP_GET, [server]() {
     JsonDocument doc;
     doc["ok"] = true;
-    doc["currentVer"] = "2.2.0";
+    doc["currentVer"] = OTA_CURRENT_VER;
     doc["hwKey"] = otaGetHardwareKey();
     doc["hwTitle"] = otaGetHardwareTitle();
     doc["latestVer"] = g_lastCheckedVer;
@@ -230,7 +230,7 @@ void otaRegisterRoutes(WebServer* server) {
 
     JsonDocument doc;
     doc["ok"] = ok;
-    doc["currentVer"] = "2.2.0";
+    doc["currentVer"] = OTA_CURRENT_VER;
     doc["hwKey"] = otaGetHardwareKey();
     doc["hwTitle"] = otaGetHardwareTitle();
     doc["latestVer"] = newVer;
@@ -281,19 +281,50 @@ void otaRegisterRoutes(WebServer* server) {
 
   // Manuel Tarayicidan .bin Dosyasi Yukleme Formu (GET /update)
   server->on("/update", HTTP_GET, [server]() {
-    String html = F("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Manuel OTA Guncelleme</title>"
+    String html = F("<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>3dbrint Manuel OTA</title>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<style>body{background:#0a0a0f;color:#eee;font-family:sans-serif;padding:24px;text-align:center;}"
-                    ".box{max-width:440px;margin:30px auto;background:#15151e;padding:24px;border-radius:12px;border:1px solid #2a2a38;}"
-                    "input[type=file]{margin:16px 0;padding:10px;background:#0d0d14;border:1px solid #333;border-radius:8px;color:#fff;width:100%;}"
-                    "input[type=submit]{background:#f7931a;color:#000;border:0;padding:12px 24px;font-weight:bold;border-radius:8px;cursor:pointer;width:100%;font-size:15px;}"
-                    "a{color:#f7931a;text-decoration:none;display:inline-block;margin-top:14px;}</style></head>"
-                    "<body><div class='box'><h2>Manuel Firmware Yukleme</h2>"
-                    "<p style='font-size:13px;color:#aaa;margin-top:8px;'>Derlenmis <b>.bin</b> dosyasini secip yukleyin.</p>"
-                    "<form method='POST' action='/update' enctype='multipart/form-data'>"
-                    "<input type='file' name='update' accept='.bin' required>"
-                    "<input type='submit' value='Firmware Yukle ve Yeniden Baslat'>"
-                    "</form><a href='/'>&larr; Farm Paneline Don</a></div></body></html>");
+                    "<link rel='icon' type='image/png' href='/logo.png'>"
+                    "<style>*{box-sizing:border-box;margin:0;padding:0;}"
+                    "body{background:#05060a;background-image:radial-gradient(circle at 50% 20%,rgba(247,147,26,0.14),transparent 55%);"
+                    "color:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;"
+                    "display:flex;align-items:center;justify-content:center;padding:20px;}"
+                    ".box{max-width:440px;width:100%;background:rgba(15,17,26,0.92);padding:28px 24px;border-radius:20px;"
+                    "border:1px solid rgba(255,255,255,0.08);border-top:2px solid #f7931a;text-align:center;"
+                    "box-shadow:0 20px 50px rgba(0,0,0,0.65);}"
+                    ".logo{width:68px;height:68px;margin:0 auto 14px;border-radius:16px;background:#0a0b10;"
+                    "border:1px solid rgba(247,147,26,0.3);padding:8px;display:flex;align-items:center;justify-content:center;}"
+                    ".logo img{width:100%;height:100%;object-fit:contain;}"
+                    "h2{font-size:19px;font-weight:800;color:#fff;margin-bottom:6px;}"
+                    "p{font-size:13px;color:#9ca3af;margin-bottom:18px;line-height:1.5;}"
+                    "input[type=file]{margin-bottom:14px;padding:12px;background:#0b0c13;border:1px dashed rgba(247,147,26,0.45);"
+                    "border-radius:12px;color:#fff;width:100%;font-size:13px;cursor:pointer;}"
+                    "button{background:linear-gradient(135deg,#f7931a,#e87a08);color:#000;border:0;padding:13px;font-weight:800;"
+                    "border-radius:12px;cursor:pointer;width:100%;font-size:14px;}"
+                    ".bar{display:none;height:8px;background:#151822;border-radius:999px;overflow:hidden;margin:14px 0 8px;}"
+                    ".bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#f7931a,#4ade80);transition:width 0.15s;}"
+                    "#st{font-size:12px;color:#9ca3af;margin-top:6px;}"
+                    "a{color:#f7931a;text-decoration:none;display:inline-block;margin-top:16px;font-size:13px;font-weight:600;}</style></head>"
+                    "<body><div class='box'><div class='logo'><img src='/logo.png' alt='3d brint'></div>"
+                    "<h2>Manuel Firmware Yükleme</h2>"
+                    "<p>Derlenmiş <b>.bin</b> dosyasını seçip kablosuz olarak cihaza yükleyin.</p>"
+                    "<form id='f'><input id='fi' type='file' name='update' accept='.bin' required>"
+                    "<button id='sb' type='submit'>Firmware Yükle ve Yeniden Başlat</button></form>"
+                    "<div id='bar' class='bar'><i id='bi'></i></div><div id='st'></div>"
+                    "<a href='/'>&larr; Farm Paneline Dön</a></div>"
+                    "<script>document.getElementById('f').onsubmit=function(e){e.preventDefault();"
+                    "var fi=document.getElementById('fi');if(!fi.files.length)return;"
+                    "var fd=new FormData();fd.append('update',fi.files[0]);"
+                    "var xhr=new XMLHttpRequest();document.getElementById('bar').style.display='block';"
+                    "document.getElementById('sb').disabled=true;"
+                    "xhr.upload.onprogress=function(ev){if(ev.lengthComputable){"
+                    "var p=Math.round((ev.loaded/ev.total)*100);document.getElementById('bi').style.width=p+'%';"
+                    "document.getElementById('st').textContent='Yükleniyor: %'+p;}};"
+                    "xhr.onload=function(){document.getElementById('st').style.color='#4ade80';"
+                    "document.getElementById('st').textContent=xhr.responseText||'Tamamlandı!';"
+                    "setTimeout(function(){location.href='/';},4000);};"
+                    "xhr.onerror=function(){document.getElementById('st').style.color='#f87171';"
+                    "document.getElementById('st').textContent='Yükleme hatası!';document.getElementById('sb').disabled=false;};"
+                    "xhr.open('POST','/update',true);xhr.send(fd);};</script></body></html>");
     server->send(200, F("text/html; charset=utf-8"), html);
   });
 

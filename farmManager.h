@@ -5,7 +5,7 @@
 #include <IPAddress.h>
 #include "drivers/storage/storage.h"
 
-#define FARM_FW_VERSION "3dbrint Farm v2.1"
+#define FARM_FW_VERSION "3dbrint Farm v2.3.0"
 #define FARM_UDP_DISCOVERY_PORT 33345
 #define FARM_UDP_CMD_PORT 33346
 #define MAX_FARM_NODES 24
