@@ -8,7 +8,7 @@
 #define GITHUB_OTA_BRANCH "main"
 #define GITHUB_OTA_MANIFEST_URL "https://raw.githubusercontent.com/" GITHUB_OTA_DEFAULT_REPO "/" GITHUB_OTA_BRANCH "/version.json"
 #define OTA_CURRENT_VER "2.4.0"
-#define OTA_RELEASE_NOTES "Acilis ekraninda arayuz linki ve surum gosterimi, canli MB/% OTA ekranlari, eszamanli acilista farm kesif/split-brain duzeltmesi ve dinamik Farmer numarasi (#1-#99)."
+#define OTA_RELEASE_NOTES "Acilis ekraninda arayuz linki ve surum, canli MB/% OTA ekranlari, eszamanli acilista farm split-brain duzeltmesi, dinamik Farmer #1-#99 ve sorunlu/durmus kartlarda mavi LED kapali."
 
 String otaGetHardwareKey();
 String otaGetHardwareTitle();

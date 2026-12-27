@@ -173,7 +173,7 @@ def update_version_manifest():
         "version": "2.4.0",
         "name": "3dbrint Farm v2.4.0",
         "release_date": today,
-        "release_notes": "Acilis ekraninda arayuz linki ve surum gosterimi, canli MB/% OTA ekranlari, eszamanli acilista farm kesif/split-brain duzeltmesi ve dinamik Farmer numarasi (#1-#99).",
+        "release_notes": "Acilis ekraninda arayuz linki ve surum, canli MB/% OTA ekranlari, eszamanli acilista farm split-brain duzeltmesi, dinamik Farmer #1-#99 ve sorunlu/durmus kartlarda mavi LED kapali.",
         "firmware": {
             "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
             "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",

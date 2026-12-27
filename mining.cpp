@@ -302,6 +302,7 @@ void runStratumWorker(void *name) {
     if(!checkPoolConnection()){
       //If server is not reachable add random delay for connection retries
       //Generate value between 1 and 60 secs
+      mMonitor.NerdStatus = NM_Connecting;
       MiningJobStop(job_pool, s_submition_map);
       vTaskDelay(((1 + rand() % 60) * 1000) / portTICK_PERIOD_MS);
       continue;
@@ -314,6 +315,7 @@ void runStratumWorker(void *name) {
 
       // STEP 1: Pool server connection (SUBSCRIBE)
       if(!tx_mining_subscribe(client, mWorker)) { 
+        mMonitor.NerdStatus = NM_Connecting;
         client.stop();
         MiningJobStop(job_pool, s_submition_map);
         continue; 
@@ -342,6 +344,7 @@ void runStratumWorker(void *name) {
     if(checkPoolInactivity(KEEPALIVE_TIME_ms, POOLINACTIVITY_TIME_ms)){
       //Restart connection
       Serial.println("  Detected more than 2 min without data form stratum server. Closing socket and reopening...");
+      mMonitor.NerdStatus = NM_Connecting;
       client.stop();
       isMinerSuscribed=false;
       MiningJobStop(job_pool, s_submition_map);
@@ -354,6 +357,7 @@ void runStratumWorker(void *name) {
         last_job_time = time_now;
       if (time_now >= last_job_time + 10*60*1000)  //10minutes without job
       {
+        mMonitor.NerdStatus = NM_Connecting;
         client.stop();
         isMinerSuscribed=false;
         MiningJobStop(job_pool, s_submition_map);

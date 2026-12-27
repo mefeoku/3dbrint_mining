@@ -3,12 +3,14 @@
 #ifdef NO_DISPLAY
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include "monitor.h"
 #include "wManager.h"
 #include "mining.h"
 #include "farmManager.h"
 
 extern monitor_data mMonitor;
+extern double g_lastHashrateKHs;
 bool ledOn = true;
 
 void noDisplay_Init(void)
@@ -82,37 +84,32 @@ void noDisplay_DoLedStuff(unsigned long frame)
     return;
   }
 
-  if (is_mining_paused_flag)
+  // Calismayan veya herhangi bir sorun yasayan kartlarda mavi isik HIC yanmasin:
+  // (Duraklatma, asiri isinma, WiFi kopmasi, havuz hatasi, kurulum bekleme veya 0 hashrate)
+  bool healthyMining = (WiFi.status() == WL_CONNECTED) &&
+                       !is_mining_paused_flag &&
+                       (mMonitor.NerdStatus == NM_hashing) &&
+                       (g_lastHashrateKHs > 0.1);
+
+  if (!healthyMining)
   {
-    if (currentMillis - previousMillis >= 1500)
-    {
-      previousMillis = currentMillis;
-      digitalWrite(LED_PIN, !digitalRead(LED_PIN));
-    }
+    digitalWrite(LED_PIN, INACTIVE_LED);
     return;
   }
 
-  switch (mMonitor.NerdStatus)
+  // MASTER CIHAZ: Saglikli kazimda her 2 saniyede bir belirgin kalp atisi (200ms ACIK, 1800ms KAPALI)
+  if (farmGetRole() == FARM_ROLE_MASTER)
   {
-  case NM_waitingConfig:
-    digitalWrite(LED_PIN, ACTIVE_LED);
-    break;
+    bool masterPulse = ((currentMillis % 2000) < 200);
+    digitalWrite(LED_PIN, masterPulse ? ACTIVE_LED : INACTIVE_LED);
+    return;
+  }
 
-  case NM_Connecting:
-    if (currentMillis - previousMillis >= 500)
-    {
-      previousMillis = currentMillis;
-      digitalWrite(LED_PIN, !digitalRead(LED_PIN));
-    }
-    break;
-
-  case NM_hashing:
-    if (currentMillis - previousMillis >= 100)
-    {
-      previousMillis = currentMillis;
-      digitalWrite(LED_PIN, !digitalRead(LED_PIN));
-    }
-    break;
+  // WORKER CIHAZ: Saglikli kazimda hizli 100ms nabiz
+  if (currentMillis - previousMillis >= 100)
+  {
+    previousMillis = currentMillis;
+    digitalWrite(LED_PIN, !digitalRead(LED_PIN));
   }
 }
 
