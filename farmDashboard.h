@@ -1217,6 +1217,10 @@ async function checkOtaUpdate(silentOrModal) {
       b.style.display = 'block';
       b.innerHTML = '<span style="color:#4ade80;">&#10004; Yazılımınız güncel! (v' + esc(d.currentVer) + ' - ' + esc(otaState.hwTitle) + ')</span>';
       btn.style.display = 'none';
+    } else {
+      b.style.display = 'block';
+      b.innerHTML = '<span style="color:#f87171;">&#9888; GitHub sürüm bilgisi alınamadı! İnternet/DNS bağlantısını kontrol edin.</span>';
+      btn.style.display = 'none';
     }
   } catch(e) {
     if (!silentOrModal) {

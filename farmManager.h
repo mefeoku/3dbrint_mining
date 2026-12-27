@@ -4,15 +4,16 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 #include "drivers/storage/storage.h"
+#include "drivers/devices/device.h"
 
 #define FARM_FW_VERSION "3dbrint Farm v2.4.0"
 #define FARM_UDP_DISCOVERY_PORT 33345
 #define FARM_UDP_CMD_PORT 33346
 #define MAX_FARM_NODES 24
 
-#if defined(CUSTOM_ESP32_C3_NO_DISPLAY)
+#if (CURRENT_BUILD_PROFILE == BUILD_PROFILE_HEADLESS) || defined(CUSTOM_ESP32_C3_NO_DISPLAY) || defined(NO_DISPLAY)
   #define FARM_VARIANT_NAME "Ekransiz"
-#elif defined(ENABLE_CAP_BUTTONS)
+#elif (CURRENT_BUILD_PROFILE == BUILD_PROFILE_BUTONLU) || defined(ENABLE_CAP_BUTTONS)
   #define FARM_VARIANT_NAME "Butonlu"
 #else
   #define FARM_VARIANT_NAME "Ekranli"
