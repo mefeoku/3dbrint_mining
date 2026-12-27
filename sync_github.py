@@ -173,7 +173,7 @@ def update_version_manifest():
         "version": "2.3.0",
         "name": "3dbrint Farm v2.3.0",
         "release_date": today,
-        "release_notes": "Yenilenen modern karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, ozel onay modallari, ilerleme cubuklu manuel Web OTA ve stabil v2.3.0 iyilestirmeleri.",
+        "release_notes": "Yenilenen karanlik cam arayuz, sekmeli Ana Menu, cihaz filtreleme/arama, canli guncelleme bildirimleri, surum notlari ve tek/toplu guncelleme ekranlari.",
         "firmware": {
             "esp32c3_oled": "bin/nerdminer_esp32c3_oled.bin",
             "esp32c3_headless": "bin/nerdminer_esp32c3_headless.bin",

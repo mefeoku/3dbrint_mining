@@ -19,6 +19,12 @@ static String g_latestNotes = "";
 static bool g_updateAvailable = false;
 static unsigned long g_lastCheckTime = 0;
 static bool g_otaInProgress = false;
+static bool g_checkInProgress = false;
+
+String otaGetLatestVer() { return g_lastCheckedVer; }
+String otaGetLatestNotes() { return g_latestNotes; }
+bool otaHasUpdate() { return g_updateAvailable; }
+bool otaIsInProgress() { return g_otaInProgress; }
 
 String otaGetHardwareKey() {
   String chip = "";
@@ -208,6 +214,7 @@ void otaRegisterRoutes(WebServer* server) {
     JsonDocument doc;
     doc["ok"] = true;
     doc["currentVer"] = OTA_CURRENT_VER;
+    doc["releaseNotes"] = OTA_RELEASE_NOTES;
     doc["hwKey"] = otaGetHardwareKey();
     doc["hwTitle"] = otaGetHardwareTitle();
     doc["latestVer"] = g_lastCheckedVer;
@@ -231,6 +238,7 @@ void otaRegisterRoutes(WebServer* server) {
     JsonDocument doc;
     doc["ok"] = ok;
     doc["currentVer"] = OTA_CURRENT_VER;
+    doc["releaseNotes"] = OTA_RELEASE_NOTES;
     doc["hwKey"] = otaGetHardwareKey();
     doc["hwTitle"] = otaGetHardwareTitle();
     doc["latestVer"] = newVer;
@@ -358,11 +366,19 @@ void otaRegisterRoutes(WebServer* server) {
 }
 
 void otaCheckPeriodic() {
-  if (WiFi.status() != WL_CONNECTED || g_otaInProgress) return;
-  // Her 12 saatte bir otomatik sorgula
-  if (millis() - g_lastCheckTime > 43200000UL || g_lastCheckTime == 0) {
-    String nv, bu, nt;
-    bool hu;
-    otaCheckUpdate(nv, bu, nt, hu);
+  if (WiFi.status() != WL_CONNECTED || g_otaInProgress || g_checkInProgress) return;
+  unsigned long now = millis();
+  if (now < 8000UL) return; // Ilk acilis ag kesfi tamamlansin
+  unsigned long interval = (g_lastCheckedVer.length() > 0) ? 3600000UL : 300000UL; // 1 saat / basarisizsa 5 dk
+  if (g_lastCheckTime == 0 || (now - g_lastCheckTime) >= interval) {
+    g_lastCheckTime = now;
+    g_checkInProgress = true;
+    xTaskCreate([](void* p) {
+      String nv, bu, nt;
+      bool hu = false;
+      otaCheckUpdate(nv, bu, nt, hu);
+      g_checkInProgress = false;
+      vTaskDelete(NULL);
+    }, "ota_chk_task", 6144, NULL, 1, NULL);
   }
 }

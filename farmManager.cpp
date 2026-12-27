@@ -104,6 +104,7 @@ struct FarmNode {
   bool screenOn = true;
   bool identifying = false;
   uint32_t cfgVer = 1;
+  String fwVer;
   uint32_t lastSeenMs = 0;
 
   // Bekleyen komut kuyrugu (HTTP fallback)
@@ -462,14 +463,17 @@ static void executeLocalCmd(const String& cmd, const String& arg) {
     Serial.println("[FARM-CMD] Cihaz fabrika ayarlarina dondurulecek...");
   } else if (cmd == "ota_update") {
     Serial.println("[FARM-CMD] GitHub OTA guncellemesi tetiklendi...");
+    bool isMaster = (g_role == FARM_ROLE_MASTER);
     xTaskCreate([](void* p) {
+      bool masterDelay = (bool)(uintptr_t)p;
+      if (masterDelay) delay(1500);
       String nv, bu, nt;
       bool hu = false;
       if (otaCheckUpdate(nv, bu, nt, hu) && bu.length() > 0) {
         otaPerformGithubUpdate(bu);
       }
       vTaskDelete(NULL);
-    }, "ota_worker_task", 8192, NULL, 5, NULL);
+    }, "ota_worker_task", 8192, (void*)(uintptr_t)isMaster, 5, NULL);
   }
 }
 
@@ -584,6 +588,7 @@ static void fillSelfNode(FarmNode& selfNode) {
   selfNode.screenOn = getDisplayPowerState();
   selfNode.identifying = farmIsIdentifying();
   selfNode.cfgVer = Settings.farmConfigVer;
+  selfNode.fwVer = OTA_CURRENT_VER;
   selfNode.lastSeenMs = millis();
 }
 
@@ -662,6 +667,14 @@ static void handleMasterStatus() {
   cfg["wifi2"] = Settings.WifiSSID2;
   cfg["maxTemp"] = Settings.MaxTemp;
 
+  JsonObject ota = doc["ota"].to<JsonObject>();
+  ota["currentVer"] = OTA_CURRENT_VER;
+  ota["releaseNotes"] = OTA_RELEASE_NOTES;
+  ota["latestVer"] = otaGetLatestVer();
+  ota["latestNotes"] = otaGetLatestNotes();
+  ota["hasUpdate"] = otaHasUpdate();
+  ota["inProgress"] = otaIsInProgress();
+
   JsonArray arr = doc["nodes"].to<JsonArray>();
 
   double totalHr = 0.0;
@@ -695,6 +708,7 @@ static void handleMasterStatus() {
     obj["screenOn"] = n.screenOn;
     obj["identifying"] = n.identifying;
     obj["cfgVer"] = n.cfgVer;
+    obj["fwVer"] = n.fwVer;
 
     totalCnt++;
     if (online) {
@@ -802,6 +816,7 @@ static void handleMasterReport() {
     n.screenOn = inDoc["screenOn"] | true;
     n.identifying = inDoc["identifying"] | false;
     n.cfgVer = inDoc["cfgVer"] | 1;
+    n.fwVer = inDoc["fwVer"] | "";
     n.lastSeenMs = millis();
 
     if (ackCmdId != 0 && ackCmdId == n.pendingCmdId) {
@@ -1106,6 +1121,7 @@ static void runFarmSyncTask(void* param) {
         doc["screenOn"] = getDisplayPowerState();
         doc["identifying"] = farmIsIdentifying();
         doc["cfgVer"] = Settings.farmConfigVer;
+        doc["fwVer"] = OTA_CURRENT_VER;
         doc["ackCmdId"] = g_lastExecCmdId;
 
         String payload;

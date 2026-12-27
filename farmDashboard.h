@@ -98,11 +98,23 @@ html,body{
   box-shadow:0 0 18px rgba(247,147,26,0.16);
 }
 .logo-box img{width:100%;height:100%;object-fit:contain;}
-.brand-txt h1{font-size:19px;font-weight:800;color:#fff;letter-spacing:-0.3px;display:flex;align-items:center;gap:8px;}
+.brand-txt h1{font-size:19px;font-weight:800;color:#fff;letter-spacing:-0.3px;}
 .brand-txt span{display:block;font-size:12px;color:var(--mut);margin-top:2px;}
 .hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.badge{font-size:11px;font-weight:700;color:var(--pri);background:rgba(247,147,26,0.12);border:1px solid rgba(247,147,26,0.32);padding:5px 11px;border-radius:999px;}
-.live-pill{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:#4ade80;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);padding:5px 11px;border-radius:999px;}
+.badge{font-size:11px;font-weight:700;color:var(--pri);background:rgba(247,147,26,0.12);border:1px solid rgba(247,147,26,0.32);padding:6px 11px;border-radius:999px;cursor:pointer;border-style:solid;transition:filter 0.15s;}
+.badge:hover{filter:brightness(1.18);}
+.ota-hdr-btn{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;
+  color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);
+  padding:6px 12px;border-radius:999px;cursor:pointer;transition:all 0.18s;
+}
+.ota-hdr-btn:hover{background:rgba(56,189,248,0.22);}
+.ota-hdr-btn.has-upd{
+  color:#000;background:linear-gradient(135deg,#f7931a,#fbbf24);border-color:#f7931a;
+  box-shadow:0 0 16px rgba(247,147,26,0.38);animation:glow 2s infinite;
+}
+@keyframes glow{0%,100%{box-shadow:0 0 10px rgba(247,147,26,0.3);}50%{box-shadow:0 0 22px rgba(247,147,26,0.65);}}
+.live-pill{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:#4ade80;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);padding:6px 11px;border-radius:999px;}
 .live-pill.err{color:#f87171;background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
 .pulse .dot{animation:pulse 1.6s infinite;}
@@ -112,13 +124,12 @@ html,body{
 .nav-bar{
   display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   background:var(--surf);border:1px solid var(--brd);border-radius:15px;
-  padding:6px;margin-bottom:16px;
+  padding:6px;margin-bottom:14px;
 }
 .nav-btn{
-  flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  flex:1;min-width:130px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   background:transparent;color:var(--mut);border:1px solid transparent;border-radius:11px;
-  padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;
-  transition:all 0.18s ease;
+  padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.18s ease;
 }
 .nav-btn svg{width:16px;height:16px;flex-shrink:0;}
 .nav-btn:hover{color:#fff;background:rgba(255,255,255,0.04);}
@@ -132,6 +143,28 @@ html,body{
 .tab-pane{display:none;animation:fadeIn 0.2s ease;}
 .tab-pane.act{display:block;}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* Update & Release Notes Banners */
+.upd-banner{
+  display:none;border-radius:16px;padding:15px 17px;margin-bottom:14px;
+  border:1px solid rgba(247,147,26,0.4);
+  background:linear-gradient(135deg,rgba(247,147,26,0.14),rgba(56,189,248,0.08));
+  box-shadow:0 10px 28px rgba(0,0,0,0.4);
+}
+.upd-banner.ok{
+  border-color:rgba(34,197,94,0.4);
+  background:linear-gradient(135deg,rgba(34,197,94,0.13),rgba(15,17,26,0.92));
+}
+.upd-banner.show{display:block;animation:fadeIn 0.25s ease;}
+.ub-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+.ub-title{font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;}
+.ub-notes{
+  background:rgba(8,9,14,0.78);border:1px solid rgba(255,255,255,0.08);border-radius:11px;
+  padding:10px 13px;font-size:12.5px;color:#e5e7eb;line-height:1.55;margin-bottom:11px;
+}
+.ub-notes b{color:var(--pri);display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px;}
+.upd-banner.ok .ub-notes b{color:#4ade80;}
+.ub-acts{display:flex;flex-wrap:wrap;gap:8px;}
 
 /* KPI Summary Cards */
 .sum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;}
@@ -151,10 +184,7 @@ html,body{
 .sum-sub{font-size:11px;color:var(--dim);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
 /* Surface Cards & Controls */
-.card{
-  background:var(--surf);border:1px solid var(--brd);border-radius:16px;
-  padding:16px;margin-bottom:14px;
-}
+.card{background:var(--surf);border:1px solid var(--brd);border-radius:16px;padding:16px;margin-bottom:14px;}
 .card-title{font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;margin-bottom:4px;}
 .card-sub{font-size:12px;color:var(--mut);margin-bottom:14px;line-height:1.5;}
 .pool-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--brd);}
@@ -176,6 +206,7 @@ html,body{
 .btn svg{width:14px;height:14px;flex-shrink:0;}
 .btn:hover{border-color:var(--pri);background:#1b1e2e;}
 .btn:active{transform:scale(0.98);}
+.btn:disabled{opacity:0.5;cursor:not-allowed;}
 .btn-pri{background:linear-gradient(135deg,#f7931a,#e87a08);color:#000;border-color:#f7931a;box-shadow:0 4px 14px rgba(247,147,26,0.22);}
 .btn-pri:hover{filter:brightness(1.06);background:linear-gradient(135deg,#f7931a,#e87a08);}
 .btn-ok{background:rgba(34,197,94,0.13);color:#4ade80;border-color:rgba(34,197,94,0.38);}
@@ -205,8 +236,7 @@ html,body{
 .node{
   position:relative;overflow:hidden;
   background:var(--surf);border:1px solid var(--brd);border-radius:16px;
-  padding:15px;display:flex;flex-direction:column;gap:11px;
-  transition:border-color 0.2s,transform 0.2s;
+  padding:15px;display:flex;flex-direction:column;gap:11px;transition:border-color 0.2s;
 }
 .node::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--st-c,var(--info));opacity:0.8;}
 .node.is-m{border-color:rgba(247,147,26,0.28);}
@@ -218,6 +248,7 @@ html,body{
 .tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:#161824;color:#d1d5db;border:1px solid var(--brd);}
 .tag.m{background:rgba(247,147,26,0.16);color:var(--pri);border-color:rgba(247,147,26,0.4);}
 .tag.v{background:rgba(56,189,248,0.14);color:#38bdf8;border-color:rgba(56,189,248,0.34);}
+.tag.old{background:rgba(245,158,11,0.16);color:#fbbf24;border-color:rgba(245,158,11,0.38);}
 .st-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;flex-shrink:0;}
 .st-mine{color:#4ade80;background:rgba(34,197,94,0.13);border:1px solid rgba(34,197,94,0.32);}
 .st-pause{color:#fbbf24;background:rgba(245,158,11,0.13);border:1px solid rgba(245,158,11,0.35);}
@@ -235,7 +266,7 @@ html,body{
 .empty{grid-column:1/-1;text-align:center;padding:36px 16px;color:var(--mut);font-size:13px;background:var(--surf);border:1px dashed var(--brd);border-radius:16px;}
 
 /* Settings Form */
-.sec-lbl{font-size:12px;font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:0.6px;margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:6px;}
+.sec-lbl{font-size:12px;font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:0.6px;margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--brd);}
 .sec-lbl:first-child{margin-top:0;}
 .cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
 .fld label{display:block;font-size:11px;font-weight:600;color:var(--mut);margin-bottom:5px;}
@@ -244,22 +275,31 @@ html,body{
 .chk-row{display:flex;align-items:center;gap:9px;margin-top:14px;cursor:pointer;font-size:13px;color:#d1d5db;background:var(--surf2);border:1px solid var(--brd);padding:11px 13px;border-radius:10px;}
 .chk-row input{width:17px;height:17px;accent-color:var(--pri);}
 
-/* OTA Box */
+/* OTA & Modals */
 .ota-box{padding:14px;border-radius:12px;background:var(--surf2);border:1px solid var(--brd);font-size:13px;margin:12px 0;line-height:1.65;}
-
-/* Modal & Floating Toast */
-.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);z-index:99;align-items:center;justify-content:center;padding:16px;}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:99;align-items:center;justify-content:center;padding:16px;}
 .modal-bg.open{display:flex;}
-.modal{max-width:400px;width:100%;background:#10121c;border:1px solid var(--brd-hi);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.8);}
-.modal h3{font-size:16px;font-weight:800;color:#fff;margin-bottom:8px;}
-.modal p{font-size:13px;color:var(--mut);line-height:1.5;margin-bottom:14px;}
+.modal{max-width:480px;width:100%;background:#10121c;border:1px solid var(--brd-hi);border-radius:18px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.85);max-height:90vh;overflow-y:auto;}
+.modal h3{font-size:17px;font-weight:800;color:#fff;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.modal p{font-size:13px;color:var(--mut);line-height:1.55;margin-bottom:14px;}
 .modal input{width:100%;background:var(--surf2);color:#fff;border:1px solid var(--brd-hi);border-radius:10px;padding:10px 12px;font-size:14px;outline:none;margin-bottom:14px;}
 .modal input:focus{border-color:var(--pri);}
-.modal-acts{display:flex;justify-content:flex-end;gap:8px;}
+.modal-acts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px;}
+
+.om-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.om-kv{background:var(--surf2);border:1px solid var(--brd);border-radius:10px;padding:10px 12px;}
+.om-k{font-size:10px;color:var(--dim);text-transform:uppercase;font-weight:700;margin-bottom:3px;}
+.om-v{font-size:13px;color:#fff;font-weight:700;}
+.om-bar{height:7px;background:#161926;border-radius:999px;overflow:hidden;margin:10px 0;}
+.om-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f7931a,#38bdf8,#4ade80);background-size:200% 100%;animation:slide 1.4s linear infinite;}
+@keyframes slide{from{background-position:0 0;}to{background-position:200% 0;}}
+.om-dev-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px;}
+.om-dev{display:flex;align-items:center;justify-content:space-between;background:var(--surf2);border:1px solid var(--brd);border-radius:10px;padding:8px 11px;font-size:12px;}
+.om-dev strong{color:#fff;}
 
 .toast{
   position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);
-  opacity:0;pointer-events:none;z-index:100;
+  opacity:0;pointer-events:none;z-index:110;
   padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;
   backdrop-filter:blur(10px);box-shadow:0 12px 32px rgba(0,0,0,0.6);
   transition:all 0.22s ease;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
@@ -272,6 +312,7 @@ html,body{
   .nav-btn{padding:9px 8px;font-size:12px;min-width:100px;}
   .srch{width:100%;}
   .filter-grp{width:100%;justify-content:space-between;}
+  .om-grid{grid-template-columns:1fr;}
 }
 </style>
 </head>
@@ -286,7 +327,11 @@ html,body{
       </div>
     </div>
     <div class="hdr-right">
-      <span class="badge" id="fw-ver">3dbrint Farm v2.3.0</span>
+      <button type="button" class="badge" id="fw-ver" title="Sürüm Yeniliklerini Gör" onclick="showReleaseNotesPopup()">3dbrint Farm v2.3.0</button>
+      <button type="button" class="ota-hdr-btn" id="hdr-ota-btn" onclick="openOtaModal(true)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span id="hdr-ota-txt">Güncellemeyi Denetle</span>
+      </button>
       <span class="live-pill pulse" id="live-pill"><span class="dot"></span><span id="live-txt">Canlı</span></span>
     </div>
   </header>
@@ -307,6 +352,29 @@ html,body{
       <span>Güncelleme (OTA)</span>
     </button>
   </nav>
+
+  <!-- YENI SURUM YUKLENDI BILDIRIMI (YAYINLANAN YENILIKLER) -->
+  <div id="ota-whatsnew-banner" class="upd-banner ok">
+    <div class="ub-top">
+      <div class="ub-title">&#127881; <span id="wn-title">Yeni Sürüm Yüklendi!</span></div>
+      <button type="button" class="btn btn-sm" onclick="dismissWhatsNew()">Tamam, Kapat</button>
+    </div>
+    <div class="ub-notes"><b>Yayınlanan Yenilikler &amp; Sürüm Notları</b><span id="wn-notes"></span></div>
+  </div>
+
+  <!-- YENI GUNCELLEME MEVCUT BILDIRIMI -->
+  <div id="ota-new-banner" class="upd-banner">
+    <div class="ub-top">
+      <div class="ub-title">&#128640; <span id="nb-title">Yeni Güncelleme Yayınlandı!</span></div>
+      <span class="badge" id="nb-ver-jump">v2.3.0 &rarr; v2.4.0</span>
+    </div>
+    <div class="ub-notes"><b>Yayınlanan Yenilikler</b><span id="nb-notes"></span></div>
+    <div class="ub-acts">
+      <button type="button" class="btn btn-ok" onclick="startMasterUpdateFlow()">Bu Cihazı Güncelle (Master)</button>
+      <button type="button" class="btn btn-pri" onclick="startAllUpdateFlow()">Tümünü Güncelle (Tüm Farm)</button>
+      <button type="button" class="btn btn-info" onclick="openOtaModal(false)">Güncelleme Ekranını Aç</button>
+    </div>
+  </div>
 
   <!-- TAB 1: ANA MENU & CIHAZLAR -->
   <section id="tab-overview" class="tab-pane act">
@@ -374,6 +442,10 @@ html,body{
         <button type="button" class="btn" onclick="sendCmd('ALL','toggle_screen')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           Ekran / LED (Tümü)
+        </button>
+        <button type="button" class="btn btn-info" onclick="openOtaModal(true)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Güncelleme Denetle / Güncelle
         </button>
         <button type="button" class="btn" onclick="pruneOffline()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
@@ -486,21 +558,26 @@ html,body{
       <div class="card-title">GitHub OTA &amp; Otomatik Firmware Güncelleme</div>
       <div class="card-sub">Cihazlar en son sürümü <strong>mefeoku/3dbrint_mining</strong> GitHub deposundan otomatik çeker veya kendi bilgisayarınızdan manuel <code>.bin</code> yükleyebilirsiniz.</div>
       <div class="pool-chips" style="margin-bottom:10px;">
-        <div class="info-chip"><strong>Mevcut Sürüm:</strong> <span style="color:var(--pri);font-weight:800;">v2.3.0</span></div>
+        <div class="info-chip"><strong>Mevcut Sürüm:</strong> <span id="ota-tab-cur" style="color:var(--pri);font-weight:800;">v2.3.0</span></div>
         <div class="info-chip"><strong>Depo:</strong> <a href="https://github.com/mefeoku/3dbrint_mining" target="_blank">mefeoku/3dbrint_mining &#8599;</a></div>
+      </div>
+
+      <div class="ub-notes" style="margin-bottom:12px;">
+        <b>Bu Sürümdeki Yenilikler</b>
+        <span id="ota-tab-relnotes">Yükleniyor...</span>
       </div>
 
       <div id="ota-status-box" class="ota-box" style="display:none;"></div>
 
       <div class="actions-row">
-        <button type="button" class="btn btn-info" onclick="checkOtaUpdate()">
+        <button type="button" class="btn btn-info" onclick="checkOtaUpdate(false)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          GitHub'dan Sürüm Kontrol Et
+          Güncellemeyi Denetle
         </button>
-        <button type="button" class="btn btn-ok" id="btn-ota-this" style="display:none;" onclick="startThisOta()">Bu Master Cihazı Güncelle</button>
-        <button type="button" class="btn btn-pri" onclick="askConfirm('Tüm Farmı Güncelle (GitHub OTA)','Tüm farm cihazları kendi donanım modeline uygun en güncel yazılımı GitHub üzerinden indirip yeniden başlatacak. Onaylıyor musunuz?',function(){sendCmd('ALL','ota_update');})">
+        <button type="button" class="btn btn-ok" id="btn-ota-this" style="display:none;" onclick="startMasterUpdateFlow()">Bu Cihazı Güncelle</button>
+        <button type="button" class="btn btn-pri" onclick="startAllUpdateFlow()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Tüm Farm'ı Güncelle (GitHub)
+          Tümünü Güncelle (Tüm Farm)
         </button>
         <a class="btn" href="/update" target="_blank">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -511,7 +588,7 @@ html,body{
   </section>
 </div>
 
-<!-- Modal Dialog -->
+<!-- Genel Onay / Ad Degistir Modal -->
 <div id="modal-bg" class="modal-bg" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <h3 id="m-title">Onay</h3>
@@ -520,6 +597,47 @@ html,body{
     <div class="modal-acts">
       <button type="button" class="btn" onclick="closeModal()">Vazgeç</button>
       <button type="button" id="m-ok" class="btn btn-pri">Onayla</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ozel Guncelleme & Tumunu Guncelle Ekrani Modal -->
+<div id="ota-modal-bg" class="modal-bg" onclick="if(event.target===this && !otaRunning)closeOtaModal()">
+  <div class="modal">
+    <h3>
+      <span id="om-title">Güncelleme Merkezi</span>
+      <span class="badge" id="om-badge">v2.3.0</span>
+    </h3>
+
+    <!-- Ekran 1: Denetleme ve Secim Ekrani -->
+    <div id="om-check">
+      <div class="om-grid">
+        <div class="om-kv"><div class="om-k">Kurulu Sürüm</div><div class="om-v" id="om-cur">v2.3.0</div></div>
+        <div class="om-kv"><div class="om-k">GitHub En Son</div><div class="om-v" id="om-lat">Denetleniyor...</div></div>
+      </div>
+      <div class="om-kv" style="margin-bottom:10px;"><div class="om-k">Donanım Modeli</div><div class="om-v" id="om-hw">--</div></div>
+      <div class="ub-notes" id="om-notes-box">
+        <b>Yayınlanan Yenilikler &amp; Sürüm Notları</b>
+        <span id="om-notes">GitHub sürüm bilgileri kontrol ediliyor...</span>
+      </div>
+      <div class="modal-acts" style="justify-content:flex-start;">
+        <button type="button" class="btn btn-info" onclick="checkOtaUpdate(true)">Tekrar Denetle</button>
+        <button type="button" class="btn btn-ok" id="om-btn-one" onclick="startMasterUpdateFlow()">Güncelle (Master)</button>
+        <button type="button" class="btn btn-pri" id="om-btn-all" onclick="startAllUpdateFlow()">Tümünü Güncelle</button>
+        <a class="btn" href="/update" target="_blank">Manuel .BIN</a>
+        <button type="button" class="btn" style="margin-left:auto;" onclick="closeOtaModal()">Kapat</button>
+      </div>
+    </div>
+
+    <!-- Ekran 2: Canli Guncelleme / Tumunu Guncelle Ekrani -->
+    <div id="om-progress" style="display:none;">
+      <p id="om-prog-desc">Firmware GitHub üzerinden indiriliyor, flash belleğe yazılıyor ve cihazlar yeniden başlatılıyor...</p>
+      <div class="om-bar" id="om-prog-bar"><i></i></div>
+      <div id="om-prog-state" style="font-size:12px;font-weight:700;color:var(--pri);margin-bottom:8px;">İşlem başlatılıyor...</div>
+      <div class="om-dev-list" id="om-dev-list"></div>
+      <div class="modal-acts">
+        <button type="button" class="btn" onclick="closeOtaModal()">Arka Planda Devam Et / Kapat</button>
+      </div>
     </div>
   </div>
 </div>
@@ -535,6 +653,11 @@ var lastData = null;
 var curFilter = 'all';
 var curWallet = '';
 var nodeByMac = {};
+var otaState = { currentVer: '2.3.0', releaseNotes: '', latestVer: '', latestNotes: '', hasUpdate: false, hwTitle: '' };
+var otaRunning = false;
+var otaTrackMode = '';
+var otaTrackTargets = [];
+var otaStartTime = 0;
 
 function switchTab(t) {
   var tabs = ['overview','settings','ota'];
@@ -610,7 +733,7 @@ function askNodeReset(mac) {
   var nm = (nodeByMac[mac] && nodeByMac[mac].name) ? nodeByMac[mac].name : mac;
   askConfirm('Cihazı Sıfırla', nm + ' cihazının WiFi ve cüzdan ayarları silinecek! Emin misiniz?', function(){ sendCmd(mac, 'reset'); }, true);
 }
-document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { closeModal(); if (!otaRunning) closeOtaModal(); } });
 
 function copyWallet() {
   if (!curWallet) return showToast('Cüzdan adresi tanımlı değil', false);
@@ -713,6 +836,172 @@ async function saveFarmConfig(ev) {
   return false;
 }
 
+function dismissWhatsNew() {
+  try { localStorage.setItem('3dbrint_seen_ver', otaState.currentVer); } catch(e) {}
+  document.getElementById('ota-whatsnew-banner').className = 'upd-banner ok';
+}
+
+function showReleaseNotesPopup() {
+  try { localStorage.removeItem('3dbrint_seen_ver'); } catch(e) {}
+  syncOtaUi();
+  switchTab('overview');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function syncOtaUi() {
+  var cur = otaState.currentVer || '2.3.0';
+  var lat = otaState.latestVer || '';
+  var hasU = !!otaState.hasUpdate;
+  var relN = otaState.releaseNotes || '';
+  if (lat && lat === cur && otaState.latestNotes) relN = otaState.latestNotes;
+
+  document.getElementById('ota-tab-cur').textContent = 'v' + cur;
+  document.getElementById('ota-tab-relnotes').textContent = relN || '-';
+
+  var hdrBtn = document.getElementById('hdr-ota-btn');
+  var hdrTxt = document.getElementById('hdr-ota-txt');
+  if (hasU && lat) {
+    hdrBtn.className = 'ota-hdr-btn has-upd';
+    hdrTxt.textContent = 'Güncelle • v' + lat;
+  } else {
+    hdrBtn.className = 'ota-hdr-btn';
+    hdrTxt.textContent = 'Güncellemeyi Denetle';
+  }
+
+  // Yeni versiyon yuklendiyse yenilikler banner'ini goster
+  var seen = '';
+  try { seen = localStorage.getItem('3dbrint_seen_ver') || ''; } catch(e) {}
+  var wn = document.getElementById('ota-whatsnew-banner');
+  if (seen !== cur && relN) {
+    document.getElementById('wn-title').textContent = 'Yeni Sürüm Yüklendi: v' + cur;
+    document.getElementById('wn-notes').textContent = relN;
+    wn.className = 'upd-banner ok show';
+  } else {
+    wn.className = 'upd-banner ok';
+  }
+
+  // GitHub'da yeni guncelleme varsa banner'i goster
+  var nb = document.getElementById('ota-new-banner');
+  if (hasU && lat) {
+    document.getElementById('nb-title').textContent = 'Yeni Güncelleme Hazır: v' + lat;
+    document.getElementById('nb-ver-jump').innerHTML = 'v' + esc(cur) + ' &rarr; v' + esc(lat);
+    document.getElementById('nb-notes').textContent = otaState.latestNotes || 'Yeni iyileştirmeler ve hata düzeltmeleri.';
+    nb.className = 'upd-banner show';
+  } else {
+    nb.className = 'upd-banner';
+  }
+
+  // Modal icindeki alanlari guncelle
+  document.getElementById('om-cur').textContent = 'v' + cur;
+  document.getElementById('om-badge').textContent = hasU ? ('Yeni: v' + lat) : ('v' + cur);
+  document.getElementById('om-lat').textContent = lat ? ('v' + lat + (hasU ? ' (Yeni!)' : ' (Güncel)')) : 'Denetlenmedi';
+  document.getElementById('om-lat').style.color = hasU ? '#4ade80' : '#fff';
+  document.getElementById('om-hw').textContent = otaState.hwTitle || 'ESP32 / ESP32-C3';
+  document.getElementById('om-notes').textContent = (hasU ? otaState.latestNotes : relN) || 'Sürüm notu bulunamadı.';
+}
+
+function openOtaModal(doCheck) {
+  otaRunning = false;
+  document.getElementById('om-title').textContent = 'Güncelleme Merkezi';
+  document.getElementById('om-check').style.display = 'block';
+  document.getElementById('om-progress').style.display = 'none';
+  syncOtaUi();
+  document.getElementById('ota-modal-bg').className = 'modal-bg open';
+  if (doCheck) checkOtaUpdate(true);
+}
+
+function closeOtaModal() {
+  otaRunning = false;
+  document.getElementById('ota-modal-bg').className = 'modal-bg';
+}
+
+function renderOtaProgressList() {
+  if (!otaRunning || !lastData) return;
+  var list = document.getElementById('om-dev-list');
+  var nodes = lastData.nodes || [];
+  var targetVer = otaState.latestVer || otaState.currentVer;
+  var elapsed = Math.floor((Date.now() - otaStartTime) / 1000);
+  var html = '';
+  var doneCnt = 0;
+
+  for (var i = 0; i < otaTrackTargets.length; i++) {
+    var t = otaTrackTargets[i];
+    var cur = nodeByMac[t.mac];
+    var st = '<span style="color:#fbbf24;">İndiriliyor / Yazılıyor...</span>';
+    if (!cur || !cur.online) {
+      st = '<span style="color:#38bdf8;">Yeniden Başlatılıyor...</span>';
+    } else if (cur.fwVer && cur.fwVer === targetVer && elapsed > 8) {
+      st = '<span style="color:#4ade80;">Güncel (v' + esc(cur.fwVer) + ') &#10004;</span>';
+      doneCnt++;
+    } else if (elapsed > 15 && cur.uptime && cur.uptime < 30) {
+      st = '<span style="color:#4ade80;">Yeniden Başladı (v' + esc(cur.fwVer || targetVer) + ') &#10004;</span>';
+      doneCnt++;
+    }
+    html += '<div class="om-dev"><div><strong>' + esc(t.name) + '</strong> <span style="color:#6b7280;">(' + (t.isMaster ? 'MASTER' : 'WORKER') + ')</span></div><div>' + st + '</div></div>';
+  }
+  list.innerHTML = html || '<div class="om-dev"><div>İşlem gönderildi, bekleniyor...</div></div>';
+  if (otaTrackTargets.length > 0 && doneCnt >= otaTrackTargets.length) {
+    document.getElementById('om-prog-state').style.color = '#4ade80';
+    document.getElementById('om-prog-state').textContent = 'Tüm hedef cihazlar başarıyla güncellendi!';
+    document.getElementById('om-prog-bar').style.display = 'none';
+    otaRunning = false;
+  }
+}
+
+function showOtaProgressScreen(title, targets) {
+  otaTrackTargets = targets || [];
+  otaStartTime = Date.now();
+  otaRunning = true;
+  document.getElementById('om-title').textContent = title;
+  document.getElementById('om-check').style.display = 'none';
+  document.getElementById('om-progress').style.display = 'block';
+  document.getElementById('om-prog-bar').style.display = 'block';
+  document.getElementById('om-prog-state').style.color = 'var(--pri)';
+  document.getElementById('om-prog-state').textContent = 'GitHub üzerinden firmware indiriliyor ve flash belleğe yazılıyor...';
+  document.getElementById('ota-modal-bg').className = 'modal-bg open';
+  renderOtaProgressList();
+}
+
+function startMasterUpdateFlow() {
+  var nodes = (lastData && lastData.nodes) ? lastData.nodes : [];
+  var mList = [];
+  for (var i = 0; i < nodes.length; i++) if (nodes[i].isMaster) mList.push(nodes[i]);
+  askConfirm('Bu Cihazı Güncelle (Master)', 'Master cihaz GitHub üzerinden en güncel yazılıma yükseltilip yeniden başlatılacak. Onaylıyor musunuz?', async function() {
+    showOtaProgressScreen('Cihaz Güncelleniyor (Master)', mList);
+    try {
+      var r = await fetch('/api/ota/start', { method: 'POST' });
+      var res = await r.json();
+      if (!res.ok) {
+        document.getElementById('om-prog-state').style.color = '#f87171';
+        document.getElementById('om-prog-state').textContent = res.msg || 'Güncelleme başlatılamadı!';
+      }
+    } catch (e) {
+      document.getElementById('om-prog-state').style.color = '#f87171';
+      document.getElementById('om-prog-state').textContent = 'Bağlantı hatası: ' + e.message;
+    }
+  });
+}
+
+function startNodeUpdateFlow(mac) {
+  var n = nodeByMac[mac];
+  if (!n) return;
+  if (n.isMaster) return startMasterUpdateFlow();
+  askConfirm('Cihazı Güncelle', n.name + ' cihazı GitHub üzerinden en son sürüme güncellenecek ve yeniden başlatılacak. Onaylıyor musunuz?', async function() {
+    showOtaProgressScreen('Cihaz Güncelleniyor: ' + n.name, [n]);
+    await sendCmd(mac, 'ota_update');
+  });
+}
+
+function startAllUpdateFlow() {
+  var nodes = (lastData && lastData.nodes) ? lastData.nodes : [];
+  var onlineNodes = [];
+  for (var i = 0; i < nodes.length; i++) if (nodes[i].online) onlineNodes.push(nodes[i]);
+  askConfirm('Tümünü Güncelle (Tüm Farm)', 'Toplam ' + onlineNodes.length + ' çevrimiçi cihazın tamamı kendi donanım modeline uygun en güncel yazılımla güncellenecek. Onaylıyor musunuz?', async function() {
+    showOtaProgressScreen('Tüm Farm Güncelleniyor (' + onlineNodes.length + ' Cihaz)', onlineNodes);
+    await sendCmd('ALL', 'ota_update');
+  });
+}
+
 function renderCached() { if (lastData) renderStatus(lastData); }
 
 function renderStatus(data) {
@@ -724,6 +1013,15 @@ function renderStatus(data) {
   document.getElementById('nav-online').textContent = (s.onlineCount || 0);
   document.getElementById('sum-sh').textContent = (s.totalShares || 0) + ' / ' + (s.totalValids || 0);
   document.getElementById('sum-bd').textContent = fmtDiff(s.bestDiff || 0);
+
+  if (data.ota) {
+    otaState.currentVer = data.ota.currentVer || otaState.currentVer;
+    if (data.ota.releaseNotes) otaState.releaseNotes = data.ota.releaseNotes;
+    if (data.ota.latestVer) otaState.latestVer = data.ota.latestVer;
+    if (data.ota.latestNotes) otaState.latestNotes = data.ota.latestNotes;
+    if (data.ota.hasUpdate !== undefined) otaState.hasUpdate = !!data.ota.hasUpdate;
+    syncOtaUi();
+  }
 
   var c = data.farmConfig || {};
   document.getElementById('sum-pool').textContent = 'Havuz: ' + (c.pool || '--') + ':' + (c.port || 3333);
@@ -771,6 +1069,8 @@ function renderStatus(data) {
   for (var i = 0; i < nodes.length; i++) {
     if (nodes[i] && nodes[i].mac) nodeByMac[nodes[i].mac] = nodes[i];
   }
+  renderOtaProgressList();
+
   var q = (document.getElementById('node-search').value || '').trim().toLowerCase();
   var maxT = c.maxTemp || 75;
   var filtered = [];
@@ -794,6 +1094,7 @@ function renderStatus(data) {
     return;
   }
 
+  var expectVer = otaState.latestVer || otaState.currentVer;
   var html = '';
   for (var i = 0; i < filtered.length; i++) {
     var n = filtered[i];
@@ -818,14 +1119,18 @@ function renderStatus(data) {
 
     var roleTag = n.isMaster ? '<span class="tag m">MASTER</span>' : '<span class="tag">WORKER</span>';
     var varTag = '<span class="tag v">' + esc(n.variant || 'ESP32-C3') + '</span>';
+    var fwStr = n.fwVer ? ('v' + esc(n.fwVer)) : 'Eski';
+    var needsUpd = n.online && (otaState.hasUpdate || !n.fwVer || n.fwVer !== expectVer);
+    var fwTag = '<span class="tag' + (needsUpd ? ' old' : '') + '">' + fwStr + '</span>';
     var scrLbl = (n.variant === 'Ekransiz') ? (n.screenOn ? 'LED Açık' : 'LED Kapalı') : (n.screenOn ? 'Ekran Açık' : 'Ekran Kapalı');
     var nextBtn = (n.variant !== 'Ekransiz') ? '<button class="btn btn-sm" onclick="sendCmd(\'' + esc(n.mac) + '\',\'next_screen\')">Ekran Değiştir</button>' : '';
+    var updBtn = needsUpd ? '<button class="btn btn-sm btn-info" onclick="startNodeUpdateFlow(\'' + esc(n.mac) + '\')">Güncelle</button>' : '';
 
     html += '<div class="node' + (n.isMaster ? ' is-m' : '') + (n.online ? '' : ' off') + (n.identifying ? ' idflash' : '') + '" style="--st-c:' + stCol + ';">' +
       '<div class="node-top">' +
         '<div>' +
           '<div class="node-name">' + esc(n.name) + '</div>' +
-          '<div class="badges">' + roleTag + varTag + '<span class="tag">v.' + esc(n.cfgVer || 1) + '</span></div>' +
+          '<div class="badges">' + roleTag + varTag + fwTag + '</div>' +
         '</div>' +
         '<span class="st-pill ' + stCls + pulseCls + '"><span class="dot"></span>' + stTxt + '</span>' +
       '</div>' +
@@ -844,6 +1149,7 @@ function renderStatus(data) {
           : '<button class="btn btn-sm btn-warn" onclick="sendCmd(\'' + esc(n.mac) + '\',\'pause\')">Duraklat</button>') +
         '<button class="btn btn-sm" onclick="sendCmd(\'' + esc(n.mac) + '\',\'toggle_screen\')">' + scrLbl + '</button>' +
         nextBtn +
+        updBtn +
         '<button class="btn btn-sm btn-pri" onclick="sendCmd(\'' + esc(n.mac) + '\',\'identify\')">Bul (5sn)</button>' +
         '<button class="btn btn-sm" onclick="renameNode(\'' + esc(n.mac) + '\')">Ad Değiştir</button>' +
         '<button class="btn btn-sm" onclick="askNodeRestart(\'' + esc(n.mac) + '\')">Yeniden Başlat</button>' +
@@ -874,46 +1180,48 @@ async function fetchStatus() {
   }
 }
 
-async function checkOtaUpdate() {
+async function checkOtaUpdate(silentOrModal) {
   var b = document.getElementById('ota-status-box');
   var btn = document.getElementById('btn-ota-this');
-  b.style.display = 'block';
-  b.innerHTML = '<span style="color:#9ca3af;">GitHub sürümü kontrol ediliyor...</span>';
+  if (!silentOrModal) {
+    b.style.display = 'block';
+    b.innerHTML = '<span style="color:#9ca3af;">GitHub sürümü denetleniyor...</span>';
+  }
+  document.getElementById('om-lat').textContent = 'Denetleniyor...';
   try {
     var r = await fetch('/api/ota/check', { method: 'POST' });
     var d = await r.json();
+    if (d.currentVer) otaState.currentVer = d.currentVer;
+    if (d.releaseNotes) otaState.releaseNotes = d.releaseNotes;
+    if (d.latestVer) otaState.latestVer = d.latestVer;
+    if (d.latestNotes) otaState.latestNotes = d.latestNotes;
+    otaState.hasUpdate = !!d.hasUpdate;
+    otaState.hwTitle = d.hwTitle || d.hwKey || '';
+    syncOtaUi();
+
     if (d.hasUpdate) {
+      b.style.display = 'block';
       b.innerHTML = '<span style="color:#4ade80;font-weight:bold;">&#9888; Yeni Sürüm Bulundu: v' + esc(d.latestVer) + '</span><br>' +
-                    'Model: ' + esc(d.hwTitle || d.hwKey) + '<br>' +
-                    'Notlar: ' + esc(d.latestNotes || '-') + '<br>' +
+                    'Model: ' + esc(otaState.hwTitle) + '<br>' +
+                    'Yenilikler: ' + esc(d.latestNotes || '-') + '<br>' +
                     'Dosya URL: <code style="color:#38bdf8;font-size:11px;">' + esc(d.binUrl) + '</code>';
       btn.style.display = 'inline-flex';
-    } else {
-      b.innerHTML = '<span style="color:#4ade80;">&#10004; Yazılımınız güncel! (v' + esc(d.currentVer) + ' - ' + esc(d.hwTitle) + ')</span>';
+    } else if (d.ok) {
+      b.style.display = 'block';
+      b.innerHTML = '<span style="color:#4ade80;">&#10004; Yazılımınız güncel! (v' + esc(d.currentVer) + ' - ' + esc(otaState.hwTitle) + ')</span>';
       btn.style.display = 'none';
     }
   } catch(e) {
-    b.innerHTML = '<span style="color:#f87171;">GitHub kontrol hatası: ' + esc(e.message) + ' (İnternet bağlantısını kontrol edin)</span>';
-  }
-}
-
-function startThisOta() {
-  askConfirm('Master Cihazı Güncelle', 'Bu cihazın firmware yazılımı GitHub üzerinden güncellenecek ve cihaz yeniden başlatılacak. Onaylıyor musunuz?', async function() {
-    var b = document.getElementById('ota-status-box');
-    b.style.display = 'block';
-    b.innerHTML = '<span style="color:#f7931a;font-weight:bold;">Güncelleme indiriliyor ve flash hafızaya yazılıyor... Lütfen bekleyin, cihaz birazdan yeniden başlayacak!</span>';
-    try {
-      var r = await fetch('/api/ota/start', { method: 'POST' });
-      var res = await r.json();
-      b.innerHTML = '<span style="color:#4ade80;">' + esc(res.msg || 'Güncelleme başlatıldı') + '</span>';
-    } catch(e) {
-      b.innerHTML = '<span style="color:#f87171;">Güncelleme başlatma hatası: ' + esc(e.message) + '</span>';
+    if (!silentOrModal) {
+      b.style.display = 'block';
+      b.innerHTML = '<span style="color:#f87171;">GitHub kontrol hatası: ' + esc(e.message) + '</span>';
     }
-  });
+  }
 }
 
 fetchStatus();
 setInterval(fetchStatus, 3000);
+setTimeout(function(){ checkOtaUpdate(true); }, 1400);
 </script>
 </body>
 </html>)rawliteral";
